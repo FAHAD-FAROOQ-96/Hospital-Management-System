@@ -92,6 +92,7 @@ export default function StayPanel({ id, role }: { id: number; role: string }) {
           {role !== 'RECEPTIONIST' && <Link href={`/care/${id}/medications`}>Medication chart</Link>}
           {(doctor || nurse) && (inIcu || stay.events?.some(event => event.kind === 'ICU_ADMIT')) && <Link href={`/care/${id}/icu`}>ICU monitoring chart</Link>}
           {(doctor || nurse) && <Link href={`/maternity?stayId=${id}`}>Maternity care</Link>}
+          {(doctor || nurse) && <Link href={`/blood-bank?stayId=${id}`}>Transfusion requests</Link>}
           {role !== 'RECEPTIONIST' && <Link href={`/theatre?stayId=${id}`}>Theatre cases</Link>}
           {ops && <Link href={`/billing?stayId=${id}`}>Inpatient billing</Link>}
           {role === 'DOCTOR' && <Link href={`/radiology?stayId=${id}`}>Order imaging</Link>}

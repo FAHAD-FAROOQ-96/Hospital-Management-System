@@ -17,6 +17,7 @@ const labAndBatches = '20261212000100_specimens_report_safety_and_batches';
 const theatre = '20261212000200_operating_theatre';
 const intensiveCare = '20261212000300_intensive_care';
 const maternity = '20261212000400_maternity_care';
+const bloodBank = '20261212000500_blood_bank';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -344,5 +345,37 @@ test('maternity migration preserves appointments and protects delivery relations
   `);
   assert.throws(() => db.exec("UPDATE MaternityBirth SET outcome = 'STILLBIRTH'"), /append-only/);
   assert.throws(() => db.exec('DELETE FROM MaternityEntry'), /append-only/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('blood bank migration preserves patient links and enforces exclusive unit reservations', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, maternity);
+  const visit = addVisit(db, '00000001301', null);
+  db.exec(`
+    INSERT INTO Patient (id) VALUES (1), (2);
+    INSERT INTO Doctor (id, name) VALUES (1, 'Sample doctor');
+    INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+    VALUES ('nurse', 'Sample nurse', 'phase13@example.test', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+    UPDATE Appointment SET patientId = 1 WHERE id = ${visit};
+  `);
+  const before = db.prepare('SELECT * FROM Appointment WHERE id = ?').get(visit);
+  applyThrough(db, bloodBank, bloodBank);
+  assert.deepEqual(db.prepare('SELECT * FROM Appointment WHERE id = ?').get(visit), before);
+  db.exec(`
+    INSERT INTO BloodDonor (id, reference, firstName, lastName) VALUES (1, 'DONOR', 'Synthetic', 'Donor');
+    INSERT INTO BloodUnit (id, identifier, donationRef, donorId, component, "group", storage, collectedAt, expiresAt)
+    VALUES (1, 'UNIT', 'DONATION', 1, 'RED_CELLS', 'O+', 'Synthetic stock', 10, 20);
+  `);
+  const reserve = db.prepare("INSERT INTO BloodRequest (id, patientId, appointmentId, doctorId, nurseId, unitId, component, indication, status) VALUES (?, ?, ?, 1, 'nurse', 1, 'RED_CELLS', 'Synthetic', 'RESERVED')");
+  assert.throws(() => reserve.run(1, 2, visit), /must match the encounter patient/);
+  reserve.run(1, 1, visit);
+  assert.throws(() => reserve.run(2, 1, visit), /UNIQUE constraint failed/);
+  db.exec(`
+    INSERT INTO BloodCompatibility (requestId, unitId, specimenRef, reportRef, recipientGroup, outcome, validUntil, notes, actorId, actorName)
+    VALUES (1, 1, 'Synthetic specimen', 'Synthetic report', 'O+', 'COMPATIBLE', 20, 'Synthetic', 'lab', 'Synthetic lab');
+  `);
+  assert.throws(() => db.exec("UPDATE BloodCompatibility SET notes = 'Changed'"), /append-only/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

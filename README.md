@@ -18,6 +18,7 @@ A single-hospital management application for reception, clinicians, laboratory s
 | Operating theatre | Room and team scheduling, pre-operative checks, anaesthesia and operative records, recovery handoff, and signed addenda |
 | Intensive care | ICU admissions and capacity, bed transfers and step-down with handoff, observations by admission, and clinician acknowledgement of escalations |
 | Maternity | Antenatal assessments, labour admissions and progress, signed multiple-birth deliveries, newborn registration, and maternal and newborn postnatal follow-up |
+| Blood bank | Donor registration, individually identified units, quarantine and expiry, laboratory compatibility records, issue, transfusion and reaction tracking |
 | Hospital operations | Suppliers, purchase orders, partial deliveries, staff rosters, incident review, and management reports |
 | Patient portal | One-time enrollment with staff identity verification, followed by access to the linked patient's own records |
 
@@ -112,3 +113,9 @@ Staff handle study storage, specimen shipment, partner communications, payer sub
 - The assigned doctor opens **Maternity care** from a checked-in or completed appointment or an active admission and assigns a nurse. The team records antenatal assessments. The doctor links the mother's active admission before starting labour.
 - The team adds labour observations, and the doctor signs the delivery record. A multiple-birth delivery is saved as one transaction. Each live-born newborn receives a separate patient registry number. Stillbirth outcomes are documented in the delivery record.
 - The team records maternal and newborn assessments separately. These follow-ups remain available after the maternal hospital discharge. The doctor closes the maternity case with a documented disposition. Access to this chart is limited to the assigned maternity doctor and nurse.
+
+## Blood bank
+
+- Blood bank staff register donors and receive units into quarantine with the donation reference, component, recorded group, storage location, and expiry. Lab staff record the screening decision and report reference before making an accepted, unexpired unit available.
+- The assigned doctor requests one unit per transfusion request and chooses a nurse. Lab staff enter externally determined compatibility results with specimen and report references. A current compatible result reserves a specific unexpired unit before issue. HMS tracks these results without interpreting blood groups or performing tests.
+- The assigned nurse verifies the recipient and unit identifiers and records start, completion, or stoppage. The clinical team can document reactions, and the timeline records author and time. An issued unit that was never started can be returned to quarantine for review. Open requests must be resolved before the encounter closes.

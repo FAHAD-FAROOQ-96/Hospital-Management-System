@@ -93,6 +93,7 @@ model Appointment {
   resolvedAllergies PatientAllergyResolution[]
   theatreCases      TheatreCase[]
   maternityBookings MaternityCase[]
+  transfusionRequests BloodRequest[]
 
   @@index([phone])
   @@index([appointmentType])
@@ -123,6 +124,7 @@ model Doctor {
   theatreSurgeries TheatreCase[] @relation("TheatreSurgeon")
   theatreAnaesthesia TheatreCase[] @relation("TheatreAnaesthetist")
   maternityCases   MaternityCase[]
+  bloodRequests    BloodRequest[]
 }
 
 model Patient {
@@ -147,6 +149,7 @@ model Patient {
   theatreCases     TheatreCase[]
   maternityCases   MaternityCase[]
   maternityBirth   MaternityBirth?
+  bloodRequests    BloodRequest[]
 
   @@index([phone])
 }
@@ -533,6 +536,7 @@ model User {
   createdAppointments  Appointment[]
   theatreNursing       TheatreCase[]
   maternityNursing     MaternityCase[]
+  transfusionNursing   BloodRequest[]
 
   @@map("user")
 }
@@ -893,10 +897,113 @@ model CareStay {
   icuEpisodes        IcuEpisode[]
   maternityIntakes   MaternityCase[] @relation("MaternityIntake")
   maternityLabour    MaternityCase[] @relation("MaternityLabour")
+  transfusionRequests BloodRequest[]
 
   @@index([patientId, arrivedAt])
   @@index([doctorId, status])
   @@index([source, status])
+}
+
+model BloodDonor {
+  id        Int      @id @default(autoincrement())
+  reference String   @unique
+  firstName String
+  lastName  String
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  units     BloodUnit[]
+  events    BloodBankEvent[]
+}
+
+model BloodUnit {
+  id           Int      @id @default(autoincrement())
+  identifier   String   @unique
+  donationRef  String
+  donorId      Int
+  component    String
+  group        String
+  storage      String
+  collectedAt  DateTime
+  expiresAt    DateTime
+  status       String   @default("QUARANTINED")
+  donor        BloodDonor @relation(fields: [donorId], references: [id], onDelete: Restrict)
+  tests        BloodCompatibility[]
+  requests     BloodRequest[]
+  events       BloodBankEvent[]
+
+  @@index([status, expiresAt])
+  @@index([donorId])
+}
+
+model BloodRequest {
+  id             Int      @id @default(autoincrement())
+  patientId      Int
+  doctorId       Int
+  nurseId        String
+  appointmentId  Int?
+  careStayId      Int?
+  unitId         Int?
+  component      String
+  indication     String
+  status         String   @default("REQUESTED")
+  createdAt      DateTime @default(now())
+  startedAt      DateTime?
+  endedAt        DateTime?
+  patient        Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor         Doctor @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  nurse          User @relation(fields: [nurseId], references: [id], onDelete: Restrict)
+  appointment    Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  careStay       CareStay? @relation(fields: [careStayId], references: [id], onDelete: Restrict)
+  unit           BloodUnit? @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  tests          BloodCompatibility[]
+  events         BloodBankEvent[]
+
+  @@index([appointmentId, status])
+  @@index([careStayId, status])
+  @@index([doctorId, status])
+  @@index([nurseId, status])
+  @@index([unitId, status])
+}
+
+model BloodCompatibility {
+  id            Int      @id @default(autoincrement())
+  requestId     Int
+  unitId        Int
+  specimenRef   String
+  reportRef     String
+  recipientGroup String
+  outcome       String
+  validUntil    DateTime?
+  notes         String
+  actorId       String
+  actorName     String
+  recordedAt    DateTime @default(now())
+  request       BloodRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  unit          BloodUnit @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, id])
+  @@unique([requestId, unitId, reportRef])
+}
+
+model BloodBankEvent {
+  id          Int      @id @default(autoincrement())
+  donorId     Int?
+  requestId   Int?
+  unitId      Int?
+  kind        String
+  actorId     String
+  actorName   String
+  recordedAt  DateTime @default(now())
+  details     String
+  requestKey  String   @unique
+  request     BloodRequest? @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  unit        BloodUnit? @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  donor       BloodDonor? @relation(fields: [donorId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, id])
+  @@index([unitId, id])
+  @@index([donorId, id])
 }
 
 model MaternityCase {

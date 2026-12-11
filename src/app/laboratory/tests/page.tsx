@@ -297,6 +297,7 @@ export default async function LaboratoryTestsPage({
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Laboratory Test Requests</h1>
           <Link className="text-blue-700 underline" href="/lab/critical">Outstanding critical results</Link>
+          <Link className="ml-4 text-blue-700 underline" href="/blood-bank">Blood bank</Link>
           <p className="mt-1 text-sm text-gray-500">Monitor pending, in-progress, and completed test requests.</p>
         </div>
         <Link className="text-blue-700 underline" href="/external-labs">External lab orders</Link>

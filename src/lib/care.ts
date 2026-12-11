@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/dbConnect';
 import { OutpatientError } from '@/lib/outpatient-errors';
 import { openTheatreStatuses } from '@/lib/theatre';
+import { openBloodStatuses } from '@/lib/blood-bank';
 
 export const careRoles = ['ADMIN', 'SUPER_ADMIN', 'RECEPTIONIST', 'NURSE', 'DOCTOR'] as const;
 export const careManagers = ['ADMIN', 'SUPER_ADMIN'] as const;
@@ -98,6 +99,10 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
     const stay = await tx.careStay.findUnique({ where: { id, AND: [doctorScope(actor)] }, include: careOverview });
     if (!stay) throw new OutpatientError('Care episode not found.', 404);
     if (stay.endedAt) throw new OutpatientError('This care episode is closed.');
+    if (['discharge', 'left'].includes(input.action) &&
+        await tx.bloodRequest.findFirst({ where: { careStayId: id, status: { in: openBloodStatuses } }, select: { id: true } })) {
+      throw new OutpatientError('Resolve the open transfusion request before closing the care episode.');
+    }
     if (['discharge', 'left'].includes(input.action) &&
         await tx.maternityCase.findFirst({ where: { labourStayId: id, status: 'LABOUR' }, select: { id: true } })) {
       throw new OutpatientError('Record delivery or an external maternity transfer before closing the labour admission.');

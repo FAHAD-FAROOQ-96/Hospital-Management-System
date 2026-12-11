@@ -6,6 +6,7 @@ import { authorizeRoleApi } from '@/lib/server-auth';
 import { appointmentReaderRoles, appointmentReadScope } from '@/lib/record-access';
 import { hospitalDate } from '@/modules/appointment/calendar';
 import { openTheatreStatuses } from '@/lib/theatre';
+import { openBloodStatuses } from '@/lib/blood-bank';
 import { reserveSchedule, scheduleSchema, SchedulingError } from '@/modules/appointment/scheduling';
 
 const actions = z.discriminatedUnion('action', [
@@ -40,6 +41,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ap
       }
       if (action.action === 'cancel' && await tx.theatreCase.count({ where: { appointmentId: id, status: { in: openTheatreStatuses } } })) {
         throw new SchedulingError('Resolve the linked theatre case before cancelling this appointment.');
+      }
+      if (action.action === 'complete' && await tx.bloodRequest.findFirst({ where: { appointmentId: id, status: { in: openBloodStatuses } }, select: { id: true } })) {
+        throw new SchedulingError('Resolve the open transfusion request before completing this appointment.');
       }
 
       let data: Prisma.AppointmentUncheckedUpdateInput = {};

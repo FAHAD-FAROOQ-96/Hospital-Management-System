@@ -40,3 +40,5 @@ The operating theatre migration adds rooms, case bookings, and append-only perio
 The intensive care migration adds ICU admissions, observations, and acknowledgements. Existing wards, beds, and occupancy remain in place. Administrators can configure ICU wards and beds after the upgrade.
 
 The maternity migration adds case, birth, and clinical timeline records. It keeps existing registry and encounter records in place. Live-born newborn registry records are created when an assigned doctor signs a new delivery.
+
+The blood bank migration adds donor, unit, request, compatibility, and event tables without rewriting existing data. Enter donor and unit identifiers from verified records when beginning to use the blood bank.
