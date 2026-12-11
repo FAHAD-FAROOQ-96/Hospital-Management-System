@@ -42,6 +42,8 @@ export default function LoginPage() {
       router.push('/portal');
     } else if (role === 'NURSE') {
       router.push('/care');
+    } else if (role === "RADIOLOGIST" || role === "RADIOLOGY_TECHNICIAN") {
+      router.push("/radiology");
     } else if (role === "PHARMACIST") {
       router.push('/pharmacy');
     } else if (role === "LAB_TECHNICIAN") {

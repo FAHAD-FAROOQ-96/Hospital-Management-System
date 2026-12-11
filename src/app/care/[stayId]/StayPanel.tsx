@@ -83,6 +83,7 @@ export default function StayPanel({ id, role }: { id: number; role: string }) {
         {stay.admittedAt && <nav className="flex gap-3 text-blue-700 underline">
           {role !== 'RECEPTIONIST' && <Link href={`/care/${id}/medications`}>Medication chart</Link>}
           {ops && <Link href={`/billing?stayId=${id}`}>Inpatient billing</Link>}
+          {role === 'DOCTOR' && <Link href={`/radiology?stayId=${id}`}>Order imaging</Link>}
         </nav>}
       </header>
       {canAct && <section className={panel}><h2 className="font-semibold">Care actions</h2><div className="flex flex-wrap gap-2">{allowed.filter(([, enabled]) => enabled).map(([value]) => <button type="button" disabled={busy} aria-pressed={action === value} className={`rounded border px-3 py-1.5 text-sm ${action === value ? 'bg-blue-700 text-white' : ''}`} key={value} onClick={() => { setAction(value); setError(''); }}>{labels[value]}</button>)}</div>

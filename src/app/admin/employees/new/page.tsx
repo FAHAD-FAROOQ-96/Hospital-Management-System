@@ -173,6 +173,8 @@ export default function CreateEmployeePage() {
                   <option value="RECEPTIONIST">RECEPTIONIST</option>
                   <option value="NURSE">NURSE</option>
                   <option value="PHARMACIST">PHARMACIST</option>
+                  <option value="RADIOLOGIST">RADIOLOGIST</option>
+                  <option value="RADIOLOGY_TECHNICIAN">RADIOLOGY_TECHNICIAN</option>
                   <option value="LAB_TECHNICIAN">LAB_TECHNICIAN</option>
                   <option value="OTHER">Other...</option>
                 </select>
@@ -221,6 +223,8 @@ export default function CreateEmployeePage() {
                   <option value="RECEPTIONIST">RECEPTIONIST</option>
                   <option value="NURSE">NURSE</option>
                   <option value="PHARMACIST">PHARMACIST</option>
+                  <option value="RADIOLOGIST">RADIOLOGIST</option>
+                  <option value="RADIOLOGY_TECHNICIAN">RADIOLOGY_TECHNICIAN</option>
                   <option value="LAB_TECHNICIAN">LAB_TECHNICIAN</option>
                   <option value="OTHER">Other...</option>
                 </select>

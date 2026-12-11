@@ -11,6 +11,7 @@ const outpatient = '20261211000100_outpatient_orders_and_billing';
 const inpatient = '20261211000200_emergency_and_inpatient';
 const operations = '20261211000300_hospital_operations_and_portal';
 const financialAdjustments = '20261211000400_inpatient_medication_and_refunds';
+const diagnostics = '20261211000500_diagnostics_and_payer_billing';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -161,5 +162,27 @@ test('inpatient billing migration preserves outpatient invoices, lines, and post
   assert.deepEqual(db.prepare('SELECT * FROM InvoiceLine').get(), before[1]);
   assert.deepEqual(db.prepare('SELECT * FROM InvoicePayment').get(), before[2]);
   assert.throws(() => db.exec("INSERT INTO Invoice (patientName, actorId, totalMinor) VALUES ('Synthetic', 'cashier', 0)"), /CHECK constraint failed/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('diagnostics migration retains posted payments and their refund relationships', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, financialAdjustments);
+  const visit = addVisit(db, '00000000602', null);
+  db.prepare("INSERT INTO Invoice (id, appointmentId, patientName, actorId, totalMinor) VALUES (7, ?, 'Synthetic', 'cashier', 2000)").run(visit);
+  db.exec(`
+    INSERT INTO InvoicePayment (id, invoiceId, amountMinor, method, actorId, requestKey) VALUES (9, 7, 1200, 'CASH', 'cashier', 'payment-9');
+    INSERT INTO InvoiceRefund (id, paymentId, amountMinor, kind, reason, actorId, requestKey)
+    VALUES (10, 9, 200, 'CORRECTION', 'Synthetic correction', 'cashier', 'refund-10');
+  `);
+  const payment = db.prepare('SELECT * FROM InvoicePayment').get();
+  const refund = db.prepare('SELECT * FROM InvoiceRefund').get();
+  applyThrough(db, diagnostics, diagnostics);
+  const { payerClaimId, ...retainedPayment } = db.prepare('SELECT * FROM InvoicePayment').get();
+  assert.equal(payerClaimId, null);
+  assert.deepEqual(retainedPayment, { ...payment });
+  assert.deepEqual(db.prepare('SELECT * FROM InvoiceRefund').get(), refund);
+  assert.throws(() => db.exec('UPDATE InvoicePayment SET payerClaimId = 100 WHERE id = 9'), /FOREIGN KEY constraint failed/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

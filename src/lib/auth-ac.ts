@@ -45,6 +45,7 @@ export const ac = createAccessControl(statements);
 
 export const pharmacistRole = ac.newRole({ pharmacy: ['read', 'list'] });
 export const nurseRole = ac.newRole({ patient: ['read'] });
+export const imagingRole = ac.newRole({});
 
 // ---------------------------------------------------------------------------
 // SUPER_ADMIN — unrestricted access to all resources and actions

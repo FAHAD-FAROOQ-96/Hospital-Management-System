@@ -113,6 +113,7 @@ export default async function HomePage() {
                   </Link>
                 )}
                 {session.user.role === 'NURSE' && <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/care">Emergency and inpatient care</Link>}
+                {['RADIOLOGIST', 'RADIOLOGY_TECHNICIAN', 'DOCTOR', 'ADMIN', 'SUPER_ADMIN'].includes(session.user.role) && <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/radiology">Radiology and imaging</Link>}
                 {session.user.role === 'PHARMACIST' && <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/pharmacy">Pharmacy</Link>}
                 {['PATIENT', 'user'].includes(session.user.role) && <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/portal">Patient portal</Link>}
                 {session.user.role === 'RECEPTIONIST' && (
@@ -133,7 +134,7 @@ export default async function HomePage() {
                 )}
                 <LogoutButton />
               </div>
-              {['ADMIN', 'SUPER_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'LAB_TECHNICIAN', 'PHARMACIST'].includes(session.user.role) && <nav className="flex gap-4 text-blue-700"><Link href="/operations/roster">Staff roster</Link><Link href="/operations/incidents">Report an incident</Link></nav>}
+              {['ADMIN', 'SUPER_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'LAB_TECHNICIAN', 'PHARMACIST', 'RADIOLOGIST', 'RADIOLOGY_TECHNICIAN'].includes(session.user.role) && <nav className="flex gap-4 text-blue-700"><Link href="/operations/roster">Staff roster</Link><Link href="/operations/incidents">Report an incident</Link></nav>}
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row gap-4 mt-4">

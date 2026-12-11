@@ -9,7 +9,9 @@ export const billingRoles = bookingRoles;
 const id = z.number().int().positive();
 const money = id.max(2147483647);
 const sources = z.array(z.string().max(100)).min(1).max(500);
-const ledger = { lines: { include: { credits: true } }, payments: { orderBy: { id: 'asc' }, include: { refunds: { orderBy: { id: 'asc' } } } } } satisfies Prisma.InvoiceInclude;
+export const invoiceLedger = { lines: { include: { credits: true } }, payments: { orderBy: { id: 'asc' }, include: { refunds: { orderBy: { id: 'asc' } } } },
+  payerClaim: { select: { id: true, status: true, approvedMinor: true, payments: { select: { amountMinor: true } } } } } satisfies Prisma.InvoiceInclude;
+const ledger = invoiceLedger;
 type Charge = { sourceKey: string; description: string; amountMinor: number | null };
 export function patientInvoiceScope(userId: string): Prisma.InvoiceWhereInput {
   const patient = { portalLink: { userId, enabled: true } };
@@ -29,6 +31,7 @@ export async function billableVisit(tx: Prisma.TransactionClient, appointmentId:
   const visit = await tx.appointment.findUnique({ where: { id: appointmentId }, select: {
     id: true, firstName: true, lastName: true, status: true, fee: true, appointmentType: true,
     invoices: { orderBy: { id: 'desc' }, include: ledger },
+    imagingOrders: { where: { status: 'RELEASED' }, select: { id: true, study: true, priceMinor: true } },
     prescription: { select: { labTestRequests: { where: { status: 'COMPLETED' } }, medicines: { select: {
       medicine: { select: { medicineName: true } },
       movements: { where: { kind: 'DISPENSE' }, include: { returns: { select: { quantityDelta: true } } } },
@@ -39,6 +42,7 @@ export async function billableVisit(tx: Prisma.TransactionClient, appointmentId:
   const minor = (value: number | null) => value === null || !Number.isFinite(value) || value < 0 ? null : Math.round(value * 100);
   if (visit.status !== 'CANCELLED') amounts.push({ sourceKey: `appointment:${visit.id}`, description: `Appointment · ${visit.appointmentType}`, amountMinor: minor(visit.fee) });
   for (const lab of visit.prescription?.labTestRequests ?? []) amounts.push({ sourceKey: `lab:${lab.id}`, description: `Lab · ${lab.testName}`, amountMinor: minor(lab.finalPrice ?? lab.basePriceAtRequest) });
+  for (const image of visit.imagingOrders) amounts.push({ sourceKey: `imaging:${image.id}`, description: `Imaging · ${image.study}`, amountMinor: image.priceMinor });
   for (const item of visit.prescription?.medicines ?? []) {
     for (const dispense of item.movements) {
       const quantity = -dispense.quantityDelta - dispense.returns.reduce((sum, row) => sum + row.quantityDelta, 0);
@@ -54,10 +58,12 @@ export async function billableStay(tx: Prisma.TransactionClient, stayId: number)
   const stay = await tx.careStay.findUnique({ where: { id: stayId }, select: {
     id: true, status: true, admittedAt: true, patient: { select: { firstName: true, lastName: true } },
     charges: true, invoices: { orderBy: { id: 'desc' }, include: ledger },
+    imagingOrders: { where: { status: 'RELEASED' }, select: { id: true, study: true, priceMinor: true } },
     doses: { where: { status: 'GIVEN' }, select: { id: true, medicineName: true, stockUnits: true, movement: { select: { unitPriceMinor: true } }, medicine: { select: { unitPriceMinor: true } } } },
   } });
   if (!stay?.admittedAt) throw new OutpatientError('Inpatient admission not found.', 404);
   const amounts: Charge[] = stay.charges.map(charge => ({ sourceKey: `inpatient-charge:${charge.id}`, description: charge.description, amountMinor: charge.amountMinor }));
+  for (const image of stay.imagingOrders) amounts.push({ sourceKey: `imaging:${image.id}`, description: `Imaging · ${image.study}`, amountMinor: image.priceMinor });
   for (const dose of stay.doses) {
     const unitPriceMinor = dose.movement?.unitPriceMinor ?? dose.medicine.unitPriceMinor;
     amounts.push({ sourceKey: `inpatient-dose:${dose.id}`, description: `${dose.medicineName} · ${dose.stockUnits} stock units`, amountMinor: unitPriceMinor === null ? null : unitPriceMinor * dose.stockUnits });
@@ -99,6 +105,7 @@ export async function writeBilling(actorId: string, input: z.infer<typeof billin
       }
       const payment = await tx.invoicePayment.findUnique({ where: { id: input.paymentId }, include: { refunds: true, invoice: { include: ledger } } });
       if (!payment) throw new OutpatientError('Original payment not found.', 404);
+      if (payment.payerClaimId) throw new OutpatientError('Payer remittances require payer reconciliation.');
       if (input.amountMinor > paymentRemaining(payment)) throw new OutpatientError('Refund exceeds the remaining amount on this payment.');
       if (input.kind === 'CREDIT' && input.amountMinor > invoiceTotals(payment.invoice).refundableMinor) throw new OutpatientError('Refund exceeds the invoice credit available to refund.');
       if (payment.method !== 'CASH' && !reference) throw new OutpatientError('Enter the refund transaction reference.', 400);
@@ -112,7 +119,7 @@ export async function writeBilling(actorId: string, input: z.infer<typeof billin
     }
     const invoice = await tx.invoice.findUnique({ where: { id: input.invoiceId }, include: ledger });
     if (!invoice) throw new OutpatientError('Invoice not found.', 404);
-    const balance = invoiceTotals(invoice).balanceMinor;
+    const balance = invoiceTotals(invoice).patientDueMinor;
     if (input.amountMinor > balance) throw new OutpatientError('Payment exceeds the outstanding balance.');
     if (input.method !== 'CASH' && !reference) throw new OutpatientError('Enter the payment reference.', 400);
     return tx.invoicePayment.create({ data: { invoiceId: input.invoiceId, amountMinor: input.amountMinor, method: input.method, reference, actorId, requestKey: input.requestKey } });

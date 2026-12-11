@@ -5,7 +5,7 @@ import { OutpatientError } from '@/lib/outpatient-errors';
 import { computeMedicineStatus } from '@/modules/inventory/medicine/medicine.service';
 
 export const managers = ['ADMIN', 'SUPER_ADMIN'] as const;
-export const staffRoles = [...managers, 'RECEPTIONIST', 'NURSE', 'DOCTOR', 'PHARMACIST', 'LAB_TECHNICIAN'] as const;
+export const staffRoles = [...managers, 'RECEPTIONIST', 'NURSE', 'DOCTOR', 'PHARMACIST', 'LAB_TECHNICIAN', 'RADIOLOGY_TECHNICIAN', 'RADIOLOGIST'] as const;
 export const isManager = (role?: string | null) => role === 'ADMIN' || role === 'SUPER_ADMIN';
 export const positiveId = z.number().int().positive();
 const quantity = positiveId.max(100000);

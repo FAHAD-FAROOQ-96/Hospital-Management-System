@@ -10,9 +10,10 @@ A single-hospital management application for reception, clinicians, laboratory s
 | --- | --- |
 | Reception | Patient registry and search, repeat visits, doctor availability, booking conflict checks, rescheduling, cancellation, and check-in |
 | Clinical care | Doctor schedules, patient history, prescriptions, referrals, and lab orders |
-| Laboratory | Sample collection, processing, drafts, result release, and historical reports |
+| Laboratory | Sample collection, internal processing, external lab referrals, partner report transcription, result release, and historical reports |
+| Radiology | Outpatient and inpatient imaging orders, scheduling, accession tracking, study viewer links, radiologist sign-off, and released reports |
 | Pharmacy | Partial dispensing, stock movements, medicine prices, and returns before invoicing |
-| Billing | Itemized outpatient and inpatient invoices, partial payments, post-invoice stock returns with credits, refunds, printable receipts, and net collections |
+| Billing | Itemized outpatient and inpatient invoices, insurance and corporate coverage, payer claims and remittances, partial payments, credited stock returns, refunds, printable receipts, and net collections |
 | Emergency and inpatient | Triage, admissions, ward and bed board, transfers, nursing observations and handovers, medication orders and administration charting, and printable discharge summaries |
 | Hospital operations | Suppliers, purchase orders, partial deliveries, staff rosters, incident review, and management reports |
 | Patient portal | One-time enrollment with staff identity verification, followed by access to the linked patient's own records |
@@ -70,3 +71,11 @@ The regression tests use in-memory SQLite databases and synthetic records. The r
 Open **Medication chart** from an inpatient episode. The assigned doctor orders each scheduled dose and specifies both the clinical dose and the inventory units. Nurses chart doses as given or omitted. The stock ledger records inventory use when a dose is given. Resolve open medication orders before discharging the patient.
 
 Open **Inpatient billing** from the same episode. Staff can invoice charted medication and approved ward or service charges. An administrator records the ward or service charge explicitly. Pharmacy can return verified stock after invoicing, which credits the original invoice at its original unit price. An administrator can record a refund against the original payment and print a refund receipt. The refund entry records a completed cash or external transaction. Staff process external tender reversals through their payment provider.
+
+## Imaging, external diagnostics, and payer billing
+
+- Doctors order imaging from an assigned appointment or active care episode. Radiology technicians record scheduling, performance, and accession numbers. Radiologists save findings and impressions, then sign and release the report. Administrators set study prices. Released reports appear in the linked patient portal, and approved staff can open an optional HTTPS link to a separately hosted study viewer.
+- In **External lab orders**, administrators configure partners and lab staff refer an existing request. Staff record dispatch and transcribe the received report. Release makes the result available through the original lab request, billing workflow, and patient portal.
+- In **Insurance and corporate billing**, administrators configure payers and dated patient coverage. Staff create a claim from an invoice with eligible coverage and record submission. Administrators record payer decisions and post full or partial remittances. The invoice shows patient and payer amounts due separately, and each posted remittance generates a receipt.
+
+Staff handle study storage, specimen shipment, partner communications, payer submission, and external fund transfers in their respective systems, then record the outcomes in HMS. Each invoice supports one payer claim.

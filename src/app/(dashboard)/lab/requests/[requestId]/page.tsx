@@ -2,6 +2,8 @@ import { getResultFormData } from '@/lib/actions/lab-result.actions';
 import { ResultForm } from './result-form';
 import { notFound, redirect } from 'next/navigation';
 import { requireRole } from '@/lib/server-auth';
+import Link from 'next/link';
+import prisma from '@/lib/dbConnect';
 import { labReaderRoles } from '@/lib/record-access';
 
 export default async function LabRequestResultPage({ params }: { params: Promise<{ requestId: string }> }) {
@@ -12,5 +14,7 @@ export default async function LabRequestResultPage({ params }: { params: Promise
   if (user.role === 'DOCTOR') redirect(`/lab/requests/${id}/report`);
   const data = await getResultFormData(id);
   if (data.status === 'COMPLETED') redirect(`/lab/requests/${id}/report`);
-  return <ResultForm initialData={data} />;
+  const referral = await prisma.externalLabOrder.findUnique({ where: { labTestRequestId: id }, select: { status: true } });
+  if (referral && referral.status !== 'CANCELLED') redirect(`/external-labs?id=${id}`);
+  return <><Link className="m-4 inline-block text-blue-700 underline" href={`/external-labs?id=${id}`}>Manage external referral</Link><ResultForm initialData={data} /></>;
 }

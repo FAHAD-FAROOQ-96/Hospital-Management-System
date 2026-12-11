@@ -34,11 +34,17 @@ export async function GET() {
     } },
   } });
   if (!linked) return NextResponse.json({ patient: null }, privateResponse);
-  const invoices = await prisma.invoice.findMany({ where: patientInvoiceScope(user.id), take: 50, orderBy: { id: 'desc' }, select: {
+  const [invoices, imaging] = await Promise.all([
+    prisma.invoice.findMany({ where: patientInvoiceScope(user.id), take: 50, orderBy: { id: 'desc' }, select: {
     id: true, totalMinor: true, careStayId: true, lines: { select: { credits: { select: { amountMinor: true } } } }, payments: { select: { id: true, amountMinor: true, refunds: { select: { id: true, amountMinor: true } } } },
-  } });
+    payerClaim: { select: { status: true, approvedMinor: true, payments: { select: { amountMinor: true } } } },
+    } }),
+    prisma.imagingOrder.findMany({ where: { status: 'RELEASED', OR: [
+      { appointment: { patientId: linked.patient.id } }, { careStay: { patientId: linked.patient.id } },
+    ] }, take: 50, orderBy: { id: 'desc' }, select: { id: true, study: true, modality: true, findings: true, impression: true, releasedAt: true, releasedByName: true } }),
+  ]);
   const { labTestRequests, careStays, ...patient } = linked.patient;
-  return NextResponse.json({ patient, invoices: invoices.map(({ lines, ...invoice }) => ({ ...invoice, totals: invoiceTotals({ ...invoice, lines }) })), labs: labTestRequests.map(lab => {
+  return NextResponse.json({ patient, imaging, invoices: invoices.map(({ lines, payerClaim, ...invoice }) => ({ ...invoice, totals: invoiceTotals({ ...invoice, lines, payerClaim }) })), labs: labTestRequests.map(lab => {
     const snapshot = lab.releasedReport ? JSON.parse(lab.releasedReport) as { name: string; rows: unknown[] } : null;
     const rows = snapshot?.rows ?? (lab.results.length ? lab.results.map(row => ({ parameterName: row.parameter.name, unit: row.parameter.unit, referenceRange: row.parameter.referenceRange, value: row.value })) :
       lab.result?.parameters.map(row => ({ parameterName: row.parameterName, unit: row.unit, referenceRange: row.referenceRange, value: String(row.resultValue) })) ?? []);

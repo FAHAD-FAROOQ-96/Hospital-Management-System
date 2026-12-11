@@ -28,3 +28,5 @@ The patient-link migration keeps existing links, restores missing links from pre
 The registry migration backfills demographics from the latest booking. The outpatient migration opens the medicine stock ledger at each recorded balance. New financial records, bed inventory, staff shifts, and patient portal links begin empty so staff can configure them from verified records.
 
 The inpatient billing migration retains existing invoice numbers, invoice lines, and payments. It adds inpatient invoice links, medication charting, invoice credits, and refund records.
+
+The diagnostics and payer billing migration adds imaging, external lab, and payer tables. It adds a nullable claim reference to the existing payment table in place so earlier payments and their refund links are retained. Configure staff roles, partner records, and payer coverage after deployment.

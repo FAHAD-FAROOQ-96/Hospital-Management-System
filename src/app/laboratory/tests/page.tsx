@@ -298,6 +298,7 @@ export default async function LaboratoryTestsPage({
           <h1 className="text-2xl font-bold text-gray-900">Laboratory Test Requests</h1>
           <p className="mt-1 text-sm text-gray-500">Monitor pending, in-progress, and completed test requests.</p>
         </div>
+        <Link className="text-blue-700 underline" href="/external-labs">External lab orders</Link>
         <Link
           href="/laboratory/reports"
           className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"

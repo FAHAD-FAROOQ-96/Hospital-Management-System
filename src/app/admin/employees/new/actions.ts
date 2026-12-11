@@ -15,6 +15,8 @@ function getRolePrefix(role: string): string {
     case "RECEPTIONIST": return "REC";
     case "NURSE": return "NUR";
     case "PHARMACIST": return "PHA";
+    case "RADIOLOGIST": return "RAD";
+    case "RADIOLOGY_TECHNICIAN": return "RTE";
     case "LAB_TECHNICIAN": return "LAB";
     default: return "OTH";
   }

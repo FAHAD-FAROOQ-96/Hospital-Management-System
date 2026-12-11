@@ -86,6 +86,7 @@ model Appointment {
   createdBy        User?      @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   events           AppointmentEvent[]
   invoices         Invoice[]
+  imagingOrders    ImagingOrder[]
 
   @@index([phone])
   @@index([appointmentType])
@@ -112,6 +113,7 @@ model Doctor {
   appointments     Appointment[]
   availability     DoctorAvailability[]
   careStays        CareStay[]
+  imagingOrders    ImagingOrder[]
 }
 
 model Patient {
@@ -131,6 +133,7 @@ model Patient {
   careStays        CareStay[]
   portalLink       PatientPortalLink?
   portalInvite     PatientPortalInvite?
+  payerCoverages   PayerCoverage[]
 
   @@index([phone])
 }
@@ -338,6 +341,7 @@ model LabTestRequest {
   finalPrice         Float?
   releasedById       String?
   releasedReport     String?
+  referral           ExternalLabOrder?
 
   @@index([prescriptionId])
   @@index([patientId])
@@ -551,6 +555,7 @@ model Invoice {
   careStay        CareStay? @relation(fields: [careStayId], references: [id], onDelete: Restrict)
   lines           InvoiceLine[]
   payments        InvoicePayment[]
+  payerClaim      PayerClaim?
 
   @@index([appointmentId])
   @@index([careStayId])
@@ -576,11 +581,14 @@ model InvoicePayment {
   reference   String?
   actorId     String
   requestKey  String @unique
+  payerClaimId Int?
   createdAt   DateTime @default(now())
   invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   refunds     InvoiceRefund[]
+  payerClaim  PayerClaim? @relation(fields: [payerClaimId], references: [id], onDelete: Restrict)
 
   @@index([invoiceId])
+  @@index([payerClaimId])
 }
 
 model InvoiceCredit {
@@ -698,6 +706,7 @@ model CareStay {
   doses              InpatientDose[]
   charges            InpatientCharge[]
   invoices           Invoice[]
+  imagingOrders      ImagingOrder[]
 
   @@index([patientId, arrivedAt])
   @@index([doctorId, status])
@@ -889,6 +898,147 @@ model PatientPortalInvite {
   actorId   String
   patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
   user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model ImagingOrder {
+  id             Int       @id @default(autoincrement())
+  appointmentId  Int?
+  careStayId     Int?
+  doctorId       Int
+  modality       String
+  study          String
+  indication     String
+  priority       String
+  status         String    @default("ORDERED")
+  priceMinor     Int?
+  createdAt      DateTime  @default(now())
+  scheduledAt    DateTime?
+  performedAt    DateTime?
+  accession      String?   @unique
+  studyUrl       String?
+  findings       String?
+  impression     String?
+  releasedAt     DateTime?
+  releasedByName String?
+  appointment    Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  careStay       CareStay? @relation(fields: [careStayId], references: [id], onDelete: Restrict)
+  doctor         Doctor    @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  events         ImagingEvent[]
+
+  @@index([appointmentId])
+  @@index([careStayId])
+  @@index([status, scheduledAt])
+  @@index([doctorId, createdAt])
+}
+
+model ImagingEvent {
+  id        Int          @id @default(autoincrement())
+  orderId   Int
+  action    String
+  note      String?
+  actorId   String
+  actorName String
+  createdAt DateTime     @default(now())
+  order     ImagingOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, id])
+}
+
+model ExternalLabPartner {
+  id      Int                @id @default(autoincrement())
+  name    String             @unique
+  contact String?
+  active  Boolean            @default(true)
+  orders  ExternalLabOrder[]
+}
+
+model ExternalLabOrder {
+  labTestRequestId Int                @id
+  partnerId        Int
+  partnerName      String
+  reference        String
+  status           String             @default("REFERRED")
+  sentAt           DateTime?
+  receivedAt       DateTime?
+  reportReference  String?
+  resultText       String?
+  note             String?
+  events           ExternalLabEvent[]
+  request          LabTestRequest     @relation(fields: [labTestRequestId], references: [id], onDelete: Restrict)
+  partner          ExternalLabPartner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+
+  @@unique([partnerId, reference])
+  @@index([status])
+}
+
+model ExternalLabEvent {
+  id              Int              @id @default(autoincrement())
+  labTestRequestId Int
+  action          String
+  actorId         String
+  actorName       String
+  createdAt       DateTime         @default(now())
+  order           ExternalLabOrder @relation(fields: [labTestRequestId], references: [labTestRequestId], onDelete: Restrict)
+
+  @@index([labTestRequestId, id])
+}
+
+model Payer {
+  id       Int             @id @default(autoincrement())
+  name     String          @unique
+  kind     String
+  contact  String?
+  active   Boolean         @default(true)
+  coverage PayerCoverage[]
+}
+
+model PayerCoverage {
+  id         Int          @id @default(autoincrement())
+  patientId  Int
+  payerId    Int
+  memberRef  String
+  validFrom  String
+  validTo    String?
+  active     Boolean      @default(true)
+  patient    Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  payer      Payer        @relation(fields: [payerId], references: [id], onDelete: Restrict)
+  claims     PayerClaim[]
+
+  @@index([patientId, active])
+}
+
+model PayerClaim {
+  id             Int            @id @default(autoincrement())
+  invoiceId      Int            @unique
+  coverageId     Int
+  payerName      String
+  payerKind      String
+  memberRef      String
+  status         String         @default("DRAFT")
+  requestedMinor Int
+  approvedMinor  Int            @default(0)
+  reference      String?
+  createdAt      DateTime       @default(now())
+  invoice        Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  coverage       PayerCoverage  @relation(fields: [coverageId], references: [id], onDelete: Restrict)
+  payments       InvoicePayment[]
+  events         PayerClaimEvent[]
+
+  @@index([status, createdAt])
+}
+
+model PayerClaimEvent {
+  id          Int        @id @default(autoincrement())
+  claimId     Int
+  action      String
+  note        String?
+  amountMinor Int?
+  actorId     String
+  actorName   String
+  createdAt   DateTime   @default(now())
+  claim       PayerClaim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+
+  @@index([claimId, id])
 }
 
 model AppointmentFeeSetting {

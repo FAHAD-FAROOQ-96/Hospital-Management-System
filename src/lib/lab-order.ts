@@ -13,8 +13,9 @@ export const labChange = z.discriminatedUnion('action', [
 
 export async function changeLabOrder(id: number, actorId: string, input: z.infer<typeof labChange>) {
   return prisma.$transaction(async tx => {
-    const order = await tx.labTestRequest.findUnique({ where: { id }, include: { result: { include: { parameters: true } }, laboratoryTest: { include: { parameters: { orderBy: { displayOrder: 'asc' } }, discountRules: true } } } });
+    const order = await tx.labTestRequest.findUnique({ where: { id }, include: { referral: true, result: { include: { parameters: true } }, laboratoryTest: { include: { parameters: { orderBy: { displayOrder: 'asc' } }, discountRules: true } } } });
     if (!order) throw new OutpatientError('Lab order not found.', 404);
+    if (order.referral && order.referral.status !== 'CANCELLED') throw new OutpatientError('This order is handled in External lab orders.');
     if (input.action === 'collect' || input.action === 'start') {
       const collect = input.action === 'collect';
       if (order.status !== (collect ? 'PENDING' : 'SAMPLE_COLLECTED')) throw new OutpatientError('The order has already moved to another stage.');

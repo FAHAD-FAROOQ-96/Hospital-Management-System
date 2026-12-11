@@ -19,6 +19,7 @@ export default async function DoctorLayout({
           <p className="text-sm text-gray-500 mt-1">{session.user.name}</p>
         </div>
         <nav className="flex-1 p-4 space-y-1">
+          <Link href="/radiology" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Radiology and imaging</Link>
           <Link href="/care" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Emergency and inpatient care</Link>
           <Link href="/operations/roster" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">My roster</Link>
           <Link href="/operations/incidents" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Report an incident</Link>

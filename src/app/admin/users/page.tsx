@@ -194,6 +194,8 @@ export default function AdminUsersPage() {
                       <option value="DOCTOR">DOCTOR</option>
                       <option value="NURSE">NURSE</option>
                       <option value="PHARMACIST">PHARMACIST</option>
+                  <option value="RADIOLOGIST">RADIOLOGIST</option>
+                  <option value="RADIOLOGY_TECHNICIAN">RADIOLOGY_TECHNICIAN</option>
                       <option value="LAB_TECHNICIAN">LAB_TECHNICIAN</option>
                       <option value="user">USER</option>
                     </select>
@@ -279,6 +281,8 @@ export default function AdminUsersPage() {
                   <option value="DOCTOR">DOCTOR</option>
                   <option value="NURSE">NURSE</option>
                   <option value="PHARMACIST">PHARMACIST</option>
+                  <option value="RADIOLOGIST">RADIOLOGIST</option>
+                  <option value="RADIOLOGY_TECHNICIAN">RADIOLOGY_TECHNICIAN</option>
                   <option value="LAB_TECHNICIAN">LAB_TECHNICIAN</option>
                   <option value="user">USER</option>
                 </select>

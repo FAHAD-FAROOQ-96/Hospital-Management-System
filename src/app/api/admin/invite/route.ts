@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (!email || !name || !role) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
-    if (!['DOCTOR', 'RECEPTIONIST', 'LAB_TECHNICIAN', 'PHARMACIST', 'NURSE', 'PATIENT', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
+    if (!['DOCTOR', 'RECEPTIONIST', 'LAB_TECHNICIAN', 'RADIOLOGY_TECHNICIAN', 'RADIOLOGIST', 'PHARMACIST', 'NURSE', 'PATIENT', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
       return NextResponse.json({ error: 'Invalid account role.' }, { status: 400 });
     }
     if (user.role === 'ADMIN' && includesAdministrativeRole(role)) {

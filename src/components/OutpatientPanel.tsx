@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { formatPkr, parseMinor } from '@/lib/money';
 import { invoiceTotals, paymentRemaining } from '@/lib/billing-balances';
 
-type Payment = { id: number; amountMinor: number; method: string; refunds: { id: number; amountMinor: number }[] };
+type Payment = { id: number; payerClaimId?: number | null; amountMinor: number; method: string; refunds: { id: number; amountMinor: number }[] };
 type Collection = { method: string; amountMinor: number; count: number; refundedMinor: number };
-type Invoice = { id: number; totalMinor: number; payments: Payment[]; lines: { id: number; description: string; amountMinor: number; credits: { amountMinor: number }[] }[] };
+type Invoice = { id: number; payerClaim?: { status: string; approvedMinor: number; payments: { amountMinor: number }[] } | null; totalMinor: number; payments: Payment[]; lines: { id: number; description: string; amountMinor: number; credits: { amountMinor: number }[] }[] };
 type Charge = { sourceKey: string; description: string; amountMinor: number | null };
 type Billing = { patientName: string; available: Charge[]; invoices: Invoice[] };
 type Movement = { id: number; kind: string; quantityDelta: number; returnOfId: number | null; balanceAfter: number };
@@ -92,7 +92,7 @@ export default function OutpatientPanel({ mode, initialId, canPrice, inpatient =
   const pharmacy = visit && 'prescription' in visit ? visit : null;
   return <main className="mx-auto max-w-5xl space-y-4 p-6 text-gray-900">
     <h1 className="text-2xl font-bold">{mode === 'billing' ? inpatient ? 'Inpatient billing' : 'Outpatient billing' : 'Pharmacy'}</h1>
-    {mode === 'billing' && <nav className="flex gap-4 text-blue-700"><Link href="/billing">Outpatient billing</Link><Link href="/billing?kind=inpatient">Inpatient billing</Link></nav>}
+    {mode === 'billing' && <nav className="flex gap-4 text-blue-700"><Link href="/billing">Outpatient billing</Link><Link href="/billing?kind=inpatient">Inpatient billing</Link><Link href="/billing/payers">Insurance and corporate billing</Link></nav>}
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
       event.preventDefault(); const term = Number(new FormData(event.currentTarget).get('id')); void run(() => load(term));
     }}><label>{inpatient ? 'Inpatient episode number' : 'Appointment number'}<input className={`${input} block`} name="id" type="number" min="1" required defaultValue={initialId} /></label><button className={button} disabled={busy}>Open {inpatient ? 'episode' : 'visit'}</button></form>
@@ -117,11 +117,13 @@ export default function OutpatientPanel({ mode, initialId, canPrice, inpatient =
         return <section key={invoice.id} className="space-y-2 rounded border bg-white p-4">
           <h3 className="font-semibold">Invoice #{invoice.id} · {formatPkr(invoice.totalMinor)}</h3>
           <p>Credits {formatPkr(totals.creditMinor)} · Net paid {formatPkr(totals.paidMinor)} · Balance {formatPkr(totals.balanceMinor)}{totals.refundableMinor > 0 && ` · Refundable credit ${formatPkr(totals.refundableMinor)}`}</p>
+          <p>Patient due {formatPkr(totals.patientDueMinor)} · Payer due {formatPkr(totals.payerOutstandingMinor)}</p>
+          <Link className="text-blue-700 underline" href={`/billing/payers?invoiceId=${invoice.id}`}>Coverage and payer claim</Link>
           <ul className="list-disc pl-5">{invoice.lines.map(line => <li key={line.id}>{line.description} · {formatPkr(line.amountMinor)}{line.credits.length > 0 && ` · Credit ${formatPkr(line.credits.reduce((sum, credit) => sum + credit.amountMinor, 0))}`}</li>)}</ul>
           {invoice.payments.map(payment => <div className="space-y-2 border-t pt-2" key={payment.id}>
             <Link className="mr-3 text-blue-700 underline" href={`/billing/receipts/${payment.id}`}>Receipt #{payment.id} · {formatPkr(payment.amountMinor)}</Link>
             {payment.refunds.map(refund => <Link key={refund.id} className="mr-3 text-blue-700 underline" href={`/billing/refunds/${refund.id}`}>Refund #{refund.id} · {formatPkr(refund.amountMinor)}</Link>)}
-            {canAdjust && paymentRemaining(payment) > 0 && <details><summary className="cursor-pointer font-medium text-blue-700">Record refund for this payment</summary>
+            {canAdjust && !payment.payerClaimId && paymentRemaining(payment) > 0 && <details><summary className="cursor-pointer font-medium text-blue-700">Record refund for this payment</summary>
               <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={event => submit(event, form => ({ action: 'refund', paymentId: payment.id, kind: form.get('kind'), amountMinor: parseMinor(form.get('amount')), reason: form.get('reason'), reference: form.get('reference') }), 'Refund recorded.', 'refund')}>
                 <label>Type<select className={`${input} block`} name="kind"><option value="CREDIT">Invoice credit</option><option value="CORRECTION">Payment correction</option></select></label>
                 <label>Amount (PKR)<input className={`${input} block w-28`} name="amount" required type="number" min="0.01" max={paymentRemaining(payment) / 100} step="0.01" /></label>
@@ -129,10 +131,10 @@ export default function OutpatientPanel({ mode, initialId, canPrice, inpatient =
               </form>
             </details>}
           </div>)}
-          {totals.balanceMinor > 0 && <form className="flex flex-wrap items-end gap-2" onSubmit={event => submit(event, form => ({
+          {totals.patientDueMinor > 0 && <form className="flex flex-wrap items-end gap-2" onSubmit={event => submit(event, form => ({
             action: 'payment', invoiceId: invoice.id, amountMinor: parseMinor(form.get('amount')), method: form.get('method'), reference: form.get('reference'),
           }), 'Payment recorded.', 'payment')}>
-            <label>Amount (PKR)<input className={`${input} block w-32`} required type="number" name="amount" min="0.01" max={totals.balanceMinor / 100} step="0.01" /></label>
+            <label>Amount (PKR)<input className={`${input} block w-32`} required type="number" name="amount" min="0.01" max={totals.patientDueMinor / 100} step="0.01" /></label>
             <label>Method<select className={`${input} block`} name="method"><option>CASH</option><option>CARD</option><option>TRANSFER</option></select></label>
             <label>Reference<input className={`${input} block`} name="reference" maxLength={120} /></label><button className={button} disabled={busy}>Record payment</button>
           </form>}
