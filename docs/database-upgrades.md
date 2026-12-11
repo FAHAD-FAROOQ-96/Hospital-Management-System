@@ -30,3 +30,5 @@ The registry migration backfills demographics from the latest booking. The outpa
 The inpatient billing migration retains existing invoice numbers, invoice lines, and payments. It adds inpatient invoice links, medication charting, invoice credits, and refund records.
 
 The diagnostics and payer billing migration adds imaging, external lab, and payer tables. It adds a nullable claim reference to the existing payment table in place so earlier payments and their refund links are retained. Configure staff roles, partner records, and payer coverage after deployment.
+
+The outpatient clinical records migration adds tables linked to existing patients and appointments. Historical bookings and notes remain in place. The new chart starts empty until authorized staff record vitals, allergies, and encounter notes. SQLite triggers protect signed notes and amendments.

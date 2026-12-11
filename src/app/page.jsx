@@ -112,7 +112,10 @@ export default async function HomePage() {
                     Laboratory Queue
                   </Link>
                 )}
-                {session.user.role === 'NURSE' && <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/care">Emergency and inpatient care</Link>}
+                {session.user.role === 'NURSE' && <>
+                  <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/care">Emergency and inpatient care</Link>
+                  <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/outpatient/vitals">Outpatient vitals queue</Link>
+                </>}
                 {['RADIOLOGIST', 'RADIOLOGY_TECHNICIAN', 'DOCTOR', 'ADMIN', 'SUPER_ADMIN'].includes(session.user.role) && <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/radiology">Radiology and imaging</Link>}
                 {session.user.role === 'PHARMACIST' && <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/pharmacy">Pharmacy</Link>}
                 {['PATIENT', 'user'].includes(session.user.role) && <Link className="rounded bg-blue-700 px-4 py-2 text-white" href="/portal">Patient portal</Link>}

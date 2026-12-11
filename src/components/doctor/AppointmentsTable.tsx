@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import AppointmentActions from '@/components/appointment/AppointmentActions';
 
 type Appointment = {
@@ -144,6 +145,7 @@ export default function AppointmentsTable({
                 <td className="px-6 py-4">
                   <StatusBadge status={appointment.status} />
                   <AppointmentActions doctorView visit={appointment} />
+                  {isLinked && <Link href={`/outpatient/encounters/${appointment.id}`} onClick={event => event.stopPropagation()} className="mt-2 block text-blue-700 underline dark:text-blue-400">Clinical record</Link>}
                 </td>
                 <td
                   className="px-6 py-4 text-gray-600 dark:text-gray-300 max-w-xs truncate"

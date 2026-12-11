@@ -87,6 +87,10 @@ model Appointment {
   events           AppointmentEvent[]
   invoices         Invoice[]
   imagingOrders    ImagingOrder[]
+  outpatientVitals OutpatientVital[]
+  encounterNote    OutpatientNote?
+  recordedAllergies PatientAllergy[]
+  resolvedAllergies PatientAllergyResolution[]
 
   @@index([phone])
   @@index([appointmentType])
@@ -134,8 +138,96 @@ model Patient {
   portalLink       PatientPortalLink?
   portalInvite     PatientPortalInvite?
   payerCoverages   PayerCoverage[]
+  allergies        PatientAllergy[]
 
   @@index([phone])
+}
+
+model OutpatientVital {
+  id            Int       @id @default(autoincrement())
+  appointmentId Int
+  recordedAt    DateTime  @default(now())
+  actorId       String
+  actorName     String
+  actorRole     String
+  temperature   Float?
+  pulse         Int?
+  respiration   Int?
+  spo2          Float?
+  systolic      Int?
+  diastolic     Int?
+  heightCm      Float?
+  weightKg      Float?
+  requestKey    String    @unique
+  replacesId    Int?      @unique
+  correctionReason String?
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  replaces      OutpatientVital? @relation("OutpatientVitalCorrection", fields: [replacesId], references: [id], onDelete: Restrict)
+  replacedBy    OutpatientVital? @relation("OutpatientVitalCorrection")
+
+  @@index([appointmentId, id])
+}
+
+model PatientAllergy {
+  id            Int      @id @default(autoincrement())
+  patientId     Int
+  appointmentId Int
+  substance     String
+  substanceKey  String
+  category      String
+  reaction      String?
+  severity      String
+  recordedAt    DateTime @default(now())
+  actorId       String
+  actorName     String
+  patient       Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  resolution    PatientAllergyResolution?
+
+  @@index([patientId, substanceKey, category])
+}
+
+model PatientAllergyResolution {
+  allergyId     Int      @id
+  appointmentId Int
+  reason        String
+  resolvedAt    DateTime @default(now())
+  actorId       String
+  actorName     String
+  allergy       PatientAllergy @relation(fields: [allergyId], references: [id], onDelete: Restrict)
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+}
+
+model OutpatientNote {
+  id            Int      @id @default(autoincrement())
+  appointmentId Int      @unique
+  version       Int      @default(1)
+  subjective    String
+  objective     String
+  assessment    String
+  plan          String
+  updatedAt     DateTime @updatedAt
+  authorId      String
+  authorName    String
+  signedAt      DateTime?
+  signedById    String?
+  signedByName  String?
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  amendments    OutpatientNoteAmendment[]
+}
+
+model OutpatientNoteAmendment {
+  id         Int      @id @default(autoincrement())
+  noteId     Int
+  reason     String
+  content    String
+  signedAt   DateTime @default(now())
+  signerId   String
+  signerName String
+  requestKey String   @unique
+  note       OutpatientNote @relation(fields: [noteId], references: [id], onDelete: Restrict)
+
+  @@index([noteId, id])
 }
 
 model DoctorAvailability {

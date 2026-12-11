@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireDoctor } from "@/lib/server-auth";
 import { getPatientHistory } from "@/modules/patient/patient.queries";
+import { clinicalAllergies } from "@/lib/outpatient-clinical";
+import prisma from "@/lib/dbConnect";
 
 export default async function PatientHistoryPage(props: {
   params: Promise<{ patientId: string }>;
@@ -23,6 +25,9 @@ export default async function PatientHistoryPage(props: {
   const currentTab = searchParams.tab || "overview";
 
   if (!history) notFound();
+  const allergies = await prisma.patientAllergy.findMany({
+    where: { patientId, resolution: null }, select: clinicalAllergies, orderBy: { id: 'desc' },
+  });
 
   const { demographics, appointments, prescriptions, labTestRequests } = history;
 
@@ -189,6 +194,12 @@ export default async function PatientHistoryPage(props: {
           </div>
         </div>
 
+        <section className="mb-6 rounded border border-slate-200 p-4 text-gray-900 dark:border-slate-700 dark:text-white">
+          <h2 className="font-semibold">Active patient allergies</h2>
+          {allergies.length === 0 ? <p>No active allergy entries recorded.</p> : <ul className="mt-2 list-disc pl-5">
+            {allergies.map(row => <li key={row.id}>{row.substance} · {row.severity.toLowerCase()}{row.reaction ? ` · ${row.reaction}` : ''}</li>)}
+          </ul>}
+        </section>
         {/* Tabs Navigation */}
         <div className="border-b border-gray-200 dark:border-gray-700 mb-6">
           <nav className="-mb-px flex space-x-8 overflow-x-auto" aria-label="Tabs">
@@ -278,6 +289,7 @@ export default async function PatientHistoryPage(props: {
                           <th className="px-4 py-3">Status</th>
                           <th className="px-4 py-3">Reason</th>
                           <th className="px-4 py-3">Lab Report</th>
+                          <th className="px-4 py-3">Clinical record</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -309,6 +321,7 @@ export default async function PatientHistoryPage(props: {
                                 </Link>
                               ) : '-'}
                             </td>
+                            <td className="px-4 py-3">{a.doctor?.userId === user.id && <Link className="text-blue-700 underline dark:text-blue-400" href={`/outpatient/encounters/${a.id}`}>Open clinical record</Link>}</td>
                           </tr>
                           );
                         })}

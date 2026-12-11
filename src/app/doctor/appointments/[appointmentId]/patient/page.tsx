@@ -64,7 +64,10 @@ export default async function AppointmentPatientPage(props: {
                   Walk-in Patient
                 </span>
               </h1>
-              <Link className="mt-2 inline-block text-blue-700 underline" href={`/radiology?appointmentId=${appointmentId}`}>Order imaging</Link>
+              <div className="mt-2 flex flex-wrap gap-4 text-blue-700 underline">
+                {appointment.patientId && <Link href={`/outpatient/encounters/${appointmentId}`}>Clinical record</Link>}
+                <Link href={`/radiology?appointmentId=${appointmentId}`}>Order imaging</Link>
+              </div>
               <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-600 dark:text-gray-400">
                 <div className="flex items-center gap-1.5">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

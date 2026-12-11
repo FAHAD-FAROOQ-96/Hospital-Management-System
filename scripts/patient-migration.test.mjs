@@ -12,6 +12,7 @@ const inpatient = '20261211000200_emergency_and_inpatient';
 const operations = '20261211000300_hospital_operations_and_portal';
 const financialAdjustments = '20261211000400_inpatient_medication_and_refunds';
 const diagnostics = '20261211000500_diagnostics_and_payer_billing';
+const clinicalRecords = '20261211000600_outpatient_clinical_records';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -184,5 +185,48 @@ test('diagnostics migration retains posted payments and their refund relationshi
   assert.deepEqual(retainedPayment, { ...payment });
   assert.deepEqual(db.prepare('SELECT * FROM InvoiceRefund').get(), refund);
   assert.throws(() => db.exec('UPDATE InvoicePayment SET payerClaimId = 100 WHERE id = 9'), /FOREIGN KEY constraint failed/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('clinical records preserve legacy visits and keep signed notes and amendments immutable', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, diagnostics);
+  const visit = addVisit(db, '00000000801', null);
+  const other = addVisit(db, '00000000802', null);
+  db.exec("INSERT INTO Patient (id, firstName) VALUES (1, 'Synthetic'), (2, 'Other')");
+  db.prepare("UPDATE Appointment SET patientId = 1, notes = 'Legacy booking note' WHERE id = ?").run(visit);
+  db.prepare("UPDATE Appointment SET patientId = 2 WHERE id = ?").run(other);
+  const before = db.prepare('SELECT * FROM Appointment ORDER BY id').all();
+
+  applyThrough(db, clinicalRecords, clinicalRecords);
+  assert.deepEqual(db.prepare('SELECT * FROM Appointment ORDER BY id').all(), before);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM OutpatientNote').get().count, 0);
+
+  db.exec(`
+    INSERT INTO OutpatientNote (id, appointmentId, subjective, objective, assessment, plan, authorId, authorName, updatedAt)
+    VALUES (1, ${visit}, 'Subjective', 'Objective', 'Assessment', 'Plan', 'doctor', 'Test doctor', CURRENT_TIMESTAMP);
+  `);
+  const addAmendment = () => db.exec(`
+    INSERT INTO OutpatientNoteAmendment (id, noteId, reason, content, signerId, signerName, requestKey)
+    VALUES (1, 1, 'Correction', 'Supplement', 'doctor', 'Test doctor', 'amendment');
+  `);
+  assert.throws(addAmendment, /require a signed encounter note/);
+  db.exec("UPDATE OutpatientNote SET signedAt = CURRENT_TIMESTAMP, signedById = 'doctor', signedByName = 'Test doctor' WHERE id = 1");
+  addAmendment();
+  assert.throws(() => db.exec("UPDATE OutpatientNote SET plan = 'Rewritten' WHERE id = 1"), /notes are immutable/);
+  assert.throws(() => db.exec('DELETE FROM OutpatientNote WHERE id = 1'), /notes are immutable/);
+  assert.throws(() => db.exec("UPDATE OutpatientNoteAmendment SET content = 'Rewritten'"), /amendments are immutable/);
+  assert.throws(() => db.exec('DELETE FROM OutpatientNoteAmendment'), /amendments are immutable/);
+  assert.equal(db.prepare('SELECT plan FROM OutpatientNote WHERE id = 1').get().plan, 'Plan');
+
+  db.exec(`
+    INSERT INTO PatientAllergy (id, patientId, appointmentId, substance, substanceKey, category, severity, actorId, actorName)
+    VALUES (1, 1, ${visit}, 'Synthetic', 'synthetic', 'OTHER', 'UNKNOWN', 'doctor', 'Test doctor');
+    INSERT INTO OutpatientVital (id, appointmentId, actorId, actorName, actorRole, pulse, requestKey)
+    VALUES (1, ${visit}, 'nurse', 'Test nurse', 'NURSE', 80, 'original');
+  `);
+  assert.throws(() => db.prepare("INSERT INTO PatientAllergyResolution (allergyId, appointmentId, reason, actorId, actorName) VALUES (1, ?, 'Correction', 'doctor', 'Test doctor')").run(other), /match the encounter patient/);
+  assert.throws(() => db.prepare("INSERT INTO OutpatientVital (appointmentId, actorId, actorName, actorRole, pulse, requestKey, replacesId, correctionReason) VALUES (?, 'nurse', 'Test nurse', 'NURSE', 81, 'replacement', 1, 'Correction')").run(other), /same encounter/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

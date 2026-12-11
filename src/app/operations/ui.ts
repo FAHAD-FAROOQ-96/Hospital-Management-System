@@ -17,8 +17,8 @@ export async function operationsJson<T>(path: string, data?: object): Promise<T>
   return result;
 }
 
-export function useWorkspace<T>(path: string, query = '') {
-  const [data, setData] = useState<T | null>(null);
+export function useWorkspace<T>(path: string, query = '', initialData: T | null = null) {
+  const [data, setData] = useState<T | null>(initialData);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');

@@ -9,7 +9,7 @@ A single-hospital management application for reception, clinicians, laboratory s
 | Workspace | Features |
 | --- | --- |
 | Reception | Patient registry and search, repeat visits, doctor availability, booking conflict checks, rescheduling, cancellation, and check-in |
-| Clinical care | Doctor schedules, patient history, prescriptions, referrals, and lab orders |
+| Clinical care | Doctor schedules, patient history, outpatient vitals and corrections, longitudinal allergies, signed encounter notes and amendments, prescriptions, referrals, and lab orders |
 | Laboratory | Sample collection, internal processing, external lab referrals, partner report transcription, result release, and historical reports |
 | Radiology | Outpatient and inpatient imaging orders, scheduling, accession tracking, study viewer links, radiologist sign-off, and released reports |
 | Pharmacy | Partial dispensing, stock movements, medicine prices, and returns before invoicing |
@@ -79,3 +79,9 @@ Open **Inpatient billing** from the same episode. Staff can invoice charted medi
 - In **Insurance and corporate billing**, administrators configure payers and dated patient coverage. Staff create a claim from an invoice with eligible coverage and record submission. Administrators record payer decisions and post full or partial remittances. The invoice shows patient and payer amounts due separately, and each posted remittance generates a receipt.
 
 Staff handle study storage, specimen shipment, partner communications, payer submission, and external fund transfers in their respective systems, then record the outcomes in HMS. Each invoice supports one payer claim.
+
+## Outpatient clinical records
+
+- Reception checks in the patient through the existing appointment workflow. Nurses open the **Outpatient vitals queue** to record measurements. Corrections keep the original measurements, the replacement, the reason, and the staff member who recorded each entry.
+- The assigned doctor opens **Clinical record** from the appointment to review vitals and update patient allergies. Allergy entries carry forward to repeat visits. Marking an allergy inactive requires a reason and keeps the original entry.
+- The doctor saves and signs the four-section encounter note. The signature identifies the signed draft version, signing clinician, and time. Once signed, the note is locked. A correction or addendum is appended as a separately signed amendment. Doctors can sign or amend notes after marking the visit complete.
