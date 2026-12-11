@@ -1,0 +1,28 @@
+# Upgrading an existing SQLite database
+
+Stop the app and make a SQLite backup before upgrading. Test the migration and restore on a copy first. Relative SQLite paths are resolved from `prisma/schema.prisma`.
+
+```sh
+pnpm exec prisma migrate status
+```
+
+Databases that used only the original Prisma migrations can apply the new migrations with `migrate deploy`.
+
+Some earlier development copies already contain the lab, staff, invitation, and fee tables from schema pushes. If the database already matches the **entire** `20261210000100_reconcile_existing_schema` schema and its migration history is missing that entry, compare it with a scratch database migrated through that migration before recording the reconciliation as applied. Use this command only after confirming the schemas match.
+
+```sh
+pnpm exec prisma migrate resolve --applied 20261210000100_reconcile_existing_schema
+```
+
+Then deploy the pending migrations, verify status, and regenerate Prisma Client.
+
+```sh
+pnpm exec prisma migrate deploy
+pnpm exec prisma migrate status
+pnpm exec prisma generate
+pnpm test
+```
+
+The patient-link migration keeps existing links, restores missing links from prescriptions or consistent legacy orders, and creates patient records for the remaining visits. Existing phone numbers remain available for search.
+
+The registry migration backfills demographics from the latest booking. The outpatient migration opens the medicine stock ledger at each recorded balance. New financial records, bed inventory, staff shifts, and patient portal links begin empty so staff can configure them from verified records.

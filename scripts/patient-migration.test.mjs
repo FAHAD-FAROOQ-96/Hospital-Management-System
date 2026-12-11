@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+
+const migrations = new URL('../prisma/migrations/', import.meta.url);
+const phaseOne = '20261210000200_link_repeat_appointments';
+const reconciliation = '20261210000100_reconcile_existing_schema';
+const scheduling = '20261210000300_patient_registry_and_scheduling';
+const outpatient = '20261211000100_outpatient_orders_and_billing';
+const inpatient = '20261211000200_emergency_and_inpatient';
+const operations = '20261211000300_hospital_operations_and_portal';
+const versions = readdirSync(migrations, { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .map(entry => entry.name)
+  .sort();
+
+function applyThrough(db, last, first = versions[0]) {
+  for (const version of versions.filter(version => version >= first && version <= last)) {
+    db.exec(readFileSync(new URL(`${version}/migration.sql`, migrations), 'utf8'));
+  }
+}
+
+function addVisit(db, phone, cnic) {
+  return Number(db.prepare(`
+    INSERT INTO Appointment (firstName, lastName, phone, appointmentType, age, gender, cnic, paymentMethod, updatedAt)
+    VALUES ('Sample', 'Patient', ?, 'CHECKUP', 30, 'OTHER', ?, 'CASH', CURRENT_TIMESTAMP)
+  `).run(phone, cnic).lastInsertRowid);
+}
+
+test('fresh migrations support repeated phones and unique patient identifiers', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, phaseOne);
+
+  const first = addVisit(db, '00000000101', null);
+  const second = addVisit(db, '00000000101', null);
+  assert.notEqual(first, second);
+  db.prepare('INSERT INTO Patient (cnic) VALUES (?)').run('0000000000001');
+  assert.throws(() => db.prepare('INSERT INTO Patient (cnic) VALUES (?)').run('0000000000001'), /UNIQUE constraint failed/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('legacy appointments retain clinical links and ambiguous identities stay separate', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, '20260729120000_add_better_auth_tables');
+
+  const prescribed = addVisit(db, '00000000101', '00000-0000000-1');
+  const ambiguousA = addVisit(db, '00000000102', '00000-0000000-2');
+  const ambiguousB = addVisit(db, '00000000103', '0000000000002');
+  db.exec(`
+    INSERT INTO Doctor (id) VALUES (10);
+    INSERT INTO Patient (id) VALUES (20);
+  `);
+  db.prepare(`
+    INSERT INTO Prescription (id, appointmentId, doctorId, patientId, updatedAt)
+    VALUES (30, ?, 10, 20, CURRENT_TIMESTAMP)
+  `).run(prescribed);
+
+  applyThrough(db, phaseOne, reconciliation);
+
+  const visit = db.prepare('SELECT patientId, doctorId, cnic FROM Appointment WHERE id = ?').get(prescribed);
+  assert.equal(visit.patientId, 20);
+  assert.equal(visit.doctorId, 10);
+  assert.equal(visit.cnic, '00000-0000000-1');
+  assert.equal(db.prepare('SELECT patientId FROM Prescription WHERE id = 30').get().patientId, 20);
+  assert.equal(db.prepare('SELECT cnic FROM Patient WHERE id = 20').get().cnic, '0000000000001');
+  const patientFor = db.prepare('SELECT patientId FROM Appointment WHERE id = ?');
+  assert.notEqual(patientFor.get(ambiguousA).patientId, patientFor.get(ambiguousB).patientId);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM Patient WHERE cnic IS NULL').get().count, 2);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('registry migration backfills demographics without rewriting visits or assuming a date of birth', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, phaseOne);
+  const first = addVisit(db, '00000000111', null);
+  const second = addVisit(db, '00000000112', null);
+  const patient = Number(db.prepare('INSERT INTO Patient DEFAULT VALUES').run().lastInsertRowid);
+  db.prepare('UPDATE Appointment SET patientId = ? WHERE id IN (?, ?)').run(patient, first, second);
+  const visits = db.prepare('SELECT * FROM Appointment ORDER BY id').all();
+
+  applyThrough(db, scheduling, scheduling);
+
+  assert.deepEqual(db.prepare('SELECT * FROM Appointment ORDER BY id').all(), visits);
+  const registry = db.prepare('SELECT phone, dateOfBirth FROM Patient WHERE id = ?').get(patient);
+  assert.equal(registry.phone, '00000000112');
+  assert.equal(registry.dateOfBirth, null);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM DoctorAvailability').get().count, 0);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('outpatient migration retains medicine stock and seeds a ledger balance without inventing receipts', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, scheduling);
+  db.exec(`INSERT INTO Medicine (id, medicineName, strength, dosageForm, stock, updatedAt)
+           VALUES (1, 'Sample stock', '1 mg', 'Tablet', 12, CURRENT_TIMESTAMP)`);
+  applyThrough(db, outpatient, outpatient);
+  assert.equal(db.prepare('SELECT stock FROM Medicine WHERE id = 1').get().stock, 12);
+  const opening = db.prepare('SELECT kind, quantityDelta, balanceAfter FROM StockMovement WHERE medicineId = 1').get();
+  assert.deepEqual({ ...opening }, { kind: 'OPENING', quantityDelta: 12, balanceAfter: 12 });
+  assert.equal(db.prepare('SELECT count(*) AS count FROM InvoicePayment').get().count, 0);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('care migration enforces one open episode per patient and one occupant per bed', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, inpatient);
+  db.exec(`
+    INSERT INTO Patient (id) VALUES (1), (2);
+    INSERT INTO CareWard (id, name, kind) VALUES (1, 'Synthetic ward', 'INPATIENT');
+    INSERT INTO CareBed (id, wardId, label) VALUES (1, 1, 'A'), (2, 1, 'B');
+    INSERT INTO CareStay (id, patientId, source, arrivalReason) VALUES (1, 1, 'DIRECT', 'Sample'), (2, 2, 'EMERGENCY', 'Sample');
+    INSERT INTO CareOccupancy (bedId, stayId) VALUES (1, 1);
+  `);
+  assert.throws(() => db.exec("INSERT INTO CareStay (patientId, source, arrivalReason) VALUES (1, 'EMERGENCY', 'Sample')"), /UNIQUE constraint failed/);
+  assert.throws(() => db.exec('INSERT INTO CareOccupancy (bedId, stayId) VALUES (1, 2)'), /UNIQUE constraint failed/);
+  assert.throws(() => db.exec('INSERT INTO CareOccupancy (bedId, stayId) VALUES (2, 1)'), /UNIQUE constraint failed/);
+  db.exec("UPDATE CareStay SET status='DISCHARGED', endedAt=CURRENT_TIMESTAMP WHERE id=1");
+  db.exec("INSERT INTO CareStay (patientId, source, arrivalReason) VALUES (1, 'DIRECT', 'New episode')");
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('operations migration preserves existing records and enforces one portal account per patient', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, inpatient);
+  db.exec(`
+    INSERT INTO Patient (id, firstName) VALUES (1, 'Synthetic'), (2, 'Sample');
+    INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('patient', 'Synthetic', 'patient@example.test', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+  `);
+  const before = db.prepare('SELECT * FROM Patient ORDER BY id').all();
+  applyThrough(db, operations, operations);
+  assert.deepEqual(db.prepare('SELECT * FROM Patient ORDER BY id').all(), before);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM PatientPortalLink').get().count, 0);
+  db.exec("INSERT INTO PatientPortalLink (patientId, userId) VALUES (1, 'patient')");
+  assert.throws(() => db.exec("INSERT INTO PatientPortalLink (patientId, userId) VALUES (2, 'patient')"), /UNIQUE constraint failed/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});

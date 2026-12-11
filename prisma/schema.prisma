@@ -1,0 +1,820 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------
+// Note: Prisma does not natively support Enums with the SQLite provider.
+// If your datasource provider is "sqlite", you will need to change the 
+// enum fields to String.
+// ----------------------------------------------------------------------
+
+enum PrescriptionStatus {
+  PENDING
+  COMPLETED
+}
+
+// MedicineStatus values:
+//   AVAILABLE    - quantity > minimumStock
+//   LOW_STOCK    - 0 < quantity <= minimumStock
+//   OUT_OF_STOCK - quantity === 0
+//   DISCONTINUED - manually set by admin
+
+enum MedicineStatus {
+  AVAILABLE
+  LOW_STOCK
+  OUT_OF_STOCK
+  DISCONTINUED
+}
+
+
+enum TestStatus {
+  AVAILABLE
+  NOT_AVAILABLE
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  COMPLETED
+  REJECTED
+}
+
+enum LabTestRequestStatus {
+  PENDING
+  SAMPLE_COLLECTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Appointment {
+  id                Int      @id @default(autoincrement())
+  firstName         String
+  lastName          String
+  phone             String
+  appointmentType   String
+  age               Int
+  gender            String
+  cnic              String?
+  location          String?
+  paymentMethod     String
+  paymentScreenshot String?
+  fee               Float?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  patientId         Int?
+  doctorId          Int?
+  appointmentDate   DateTime?
+  appointmentTime   String?
+  status            String    @default("SCHEDULED")
+  reason            String?
+  notes             String?
+  createdByUserId   String?
+
+  prescription     Prescription?
+  medicineRequests MedicineRequest[]
+  testRequests     TestRequest[]
+  patient          Patient?   @relation(fields: [patientId], references: [id])
+  doctor           Doctor?    @relation(fields: [doctorId], references: [id])
+  createdBy        User?      @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  events           AppointmentEvent[]
+  invoices         Invoice[]
+
+  @@index([phone])
+  @@index([appointmentType])
+  @@index([createdAt])
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([createdByUserId])
+  @@index([doctorId, appointmentDate])
+}
+
+model Doctor {
+  id               Int               @id @default(autoincrement())
+  userId           String?           @unique
+  user             User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name             String?
+  qualification    String?
+  specialization   String?
+  pmcNumber        String?
+  department       String?
+  prescriptions    Prescription[]
+  medicineRequests MedicineRequest[]
+  testRequests     TestRequest[]
+  labTestRequests  LabTestRequest[]
+  appointments     Appointment[]
+  availability     DoctorAvailability[]
+  careStays        CareStay[]
+}
+
+model Patient {
+  id               Int               @id @default(autoincrement())
+  cnic             String?           @unique
+  firstName        String?
+  lastName         String?
+  phone            String?
+  gender           String?
+  dateOfBirth      DateTime?
+  location         String?
+  prescriptions    Prescription[]
+  medicineRequests MedicineRequest[]
+  testRequests     TestRequest[]
+  labTestRequests  LabTestRequest[]
+  appointments     Appointment[]
+  careStays        CareStay[]
+  portalLink       PatientPortalLink?
+  portalInvite     PatientPortalInvite?
+
+  @@index([phone])
+}
+
+model DoctorAvailability {
+  doctorId    Int
+  weekday     Int
+  startMinute Int
+  endMinute   Int
+  doctor      Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@id([doctorId, weekday])
+}
+
+model AppointmentEvent {
+  id              Int         @id @default(autoincrement())
+  appointmentId   Int
+  action          String
+  actorId         String
+  details         String?
+  createdAt       DateTime    @default(now())
+  appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([appointmentId, createdAt])
+}
+
+model Prescription {
+  id            Int                @id @default(autoincrement())
+  appointmentId Int                @unique
+  doctorId      Int
+  patientId     Int
+  notes         String?
+  status        PrescriptionStatus @default(PENDING)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  diagnosis     String?
+  referralTo    String?
+  referralNotes String?
+  followUp      String?
+  advice        String?
+
+  appointment Appointment            @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  doctor      Doctor                 @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  patient     Patient                @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  medicines       PrescriptionMedicine[]
+  tests           PrescriptionTest[]
+  labTestRequests LabTestRequest[]
+
+  @@index([appointmentId])
+  @@index([doctorId])
+  @@index([patientId])
+}
+
+model Medicine {
+  id           Int            @id @default(autoincrement())
+  medicineName String
+  genericName  String?
+  strength     String
+  dosageForm   String
+  manufacturer String?
+  description  String?
+  stock        Int            @default(0)
+  unitPriceMinor Int?
+  minimumStock Int            @default(10)
+  status       MedicineStatus @default(AVAILABLE)
+  deletedAt    DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  prescriptions PrescriptionMedicine[]
+  movements     StockMovement[]
+  purchaseLines PurchaseLine[]
+
+  @@index([status])
+  @@index([deletedAt])
+  @@index([medicineName])
+}
+
+model PrescriptionMedicine {
+  id             Int     @id @default(autoincrement())
+  prescriptionId Int
+  medicineId     Int
+  dosage         String
+  frequency      String
+  duration       String
+  quantity       Int
+  route          String?
+  mealTiming     String?
+  instructions   String?
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicine     Medicine     @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  movements    StockMovement[]
+
+  @@index([prescriptionId])
+  @@index([medicineId])
+}
+
+model Test {
+  id          Int        @id @default(autoincrement())
+  testName    String
+  category    String
+  price       Float?
+  description String?
+  status      TestStatus @default(AVAILABLE)
+  deletedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  prescriptions PrescriptionTest[]
+  laboratoryTestId String? @unique
+  laboratoryTest LaboratoryTest? @relation(fields: [laboratoryTestId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([deletedAt])
+  @@index([testName])
+}
+
+model PrescriptionTest {
+  id             Int     @id @default(autoincrement())
+  prescriptionId Int
+  testId         Int
+  instructions   String?
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  test         Test         @relation(fields: [testId], references: [id], onDelete: Restrict)
+
+  @@index([prescriptionId])
+  @@index([testId])
+}
+
+model MedicineRequest {
+  id                Int           @id @default(autoincrement())
+  medicineName      String
+  requestedByDoctor Int
+  patientId         Int
+  appointmentId     Int
+  status            RequestStatus @default(PENDING)
+  createdAt         DateTime      @default(now())
+
+  doctor      Doctor      @relation(fields: [requestedByDoctor], references: [id], onDelete: Restrict)
+  patient     Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([requestedByDoctor])
+  @@index([patientId])
+  @@index([appointmentId])
+}
+
+model TestRequest {
+  id            Int           @id @default(autoincrement())
+  testName      String
+  patientId     Int
+  doctorId      Int
+  appointmentId Int
+  status        RequestStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+
+  patient     Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor      Doctor      @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([appointmentId])
+}
+
+model LabTestRequest {
+  id             Int                  @id @default(autoincrement())
+  prescriptionId Int
+  patientId      Int
+  doctorId       Int
+  testName       String
+  priority       String
+  status         LabTestRequestStatus @default(PENDING)
+  notes          String?
+  textResult     String?
+  resultNotes    String?
+  remarks        String?
+  referenceRange String?
+  attachments    String?
+  sampleCollectedAt DateTime?
+  resultDate     DateTime?
+  followUpDate   DateTime?
+  followUpNotes  String?
+  requestedAt    DateTime             @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  patient      Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor       Doctor       @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  result       LabTestResult?
+
+  laboratoryTestId String?
+  laboratoryTest   LaboratoryTest?   @relation(fields: [laboratoryTestId], references: [id])
+  results          TestResultValue[]
+
+  basePriceAtRequest Float?
+  discountPercent    Float?
+  discountAmount     Float?
+  finalPrice         Float?
+  releasedById       String?
+  releasedReport     String?
+
+  @@index([prescriptionId])
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([status])
+  @@index([requestedAt])
+}
+
+
+// -----------------------------------------------------------------------
+// Better Auth required models
+// -----------------------------------------------------------------------
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean
+  image         String?
+  createdAt     DateTime
+  updatedAt     DateTime
+
+  role       String?
+  banned     Boolean?
+  banReason  String?
+  banExpires DateTime?
+  status     String   @default("ACTIVE") // ACTIVE, INVITED, SUSPENDED
+  rosterShifts RosterShift[]
+  portalLink PatientPortalLink?
+  portalInvites PatientPortalInvite[]
+
+  sessions             Session[]
+  accounts             Account[]
+  invitations          Invitation[]
+  employee             Employee?
+  doctor               Doctor?
+  enteredLabResults    TestResultValue[]
+  createdAppointments  Appointment[]
+
+  @@map("user")
+}
+
+model Employee {
+  id               String    @id @default(uuid())
+  userId           String    @unique
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  firstName        String
+  lastName         String
+  phone            String
+  cnic             String
+  dob              DateTime?
+  gender           String
+  
+  empId            String    @unique
+  joiningDate      DateTime
+  department       String
+  designation      String
+  
+  currentAddress   String
+  permanentAddress String
+  city             String
+  province         String
+  postalCode       String
+  
+  createdBy        String?
+  updatedBy        String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("employee")
+}
+
+model Invitation {
+  id        String    @id @default(uuid())
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime?
+  updatedAt  DateTime?
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model LabTestResult {
+  id                String       @id @default(cuid())
+  labTestRequestId  Int          @unique
+  performedBy       String?
+  performedAt       DateTime?
+  sampleCollectedAt DateTime?
+  sampleType        String?
+  comment           String?
+  status            String       @default("DRAFT")
+
+  labTestRequest    LabTestRequest @relation(fields: [labTestRequestId], references: [id])
+  parameters        LabResultParameter[]
+}
+
+model LabResultParameter {
+  id              String   @id @default(cuid())
+  labTestResultId String
+  parameterName   String
+  resultValue     Float
+  unit            String
+  referenceRange  String
+  flag            String
+
+  labTestResult   LabTestResult @relation(fields: [labTestResultId], references: [id], onDelete: Cascade)
+}
+
+model LaboratoryTest {
+  id          String   @id @default(cuid())
+  name        String
+  code        String   @unique
+  category    String?
+  sampleType  String?
+  description String?
+  status      String   @default("ACTIVE") // ACTIVE | INACTIVE — validated in app code
+  basePrice   Float?
+  allowDiscount Boolean @default(true)
+  discountRules TestDiscountRule[] @relation("TestToDiscountRules")
+  catalogItem Test?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parameters      TestParameter[]
+  labTestRequests LabTestRequest[]
+
+  @@map("laboratory_tests")
+}
+
+model StockMovement {
+  id                     Int @id @default(autoincrement())
+  medicineId             Int
+  prescriptionMedicineId Int?
+  kind                   String
+  quantityDelta          Int
+  balanceAfter           Int
+  unitPriceMinor         Int?
+  actorId                String?
+  requestKey             String? @unique
+  returnOfId             Int?
+  createdAt              DateTime @default(now())
+  medicine               Medicine @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  prescriptionMedicine   PrescriptionMedicine? @relation(fields: [prescriptionMedicineId], references: [id], onDelete: Restrict)
+  returnOf               StockMovement? @relation("DispenseReturns", fields: [returnOfId], references: [id], onDelete: Restrict)
+  returns                StockMovement[] @relation("DispenseReturns")
+  purchaseReceipt        PurchaseReceiptLine?
+
+  @@index([medicineId, id])
+  @@index([prescriptionMedicineId])
+}
+
+model Invoice {
+  id              Int @id @default(autoincrement())
+  appointmentId   Int
+  patientName     String
+  actorId         String
+  totalMinor      Int
+  createdAt       DateTime @default(now())
+  appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  lines           InvoiceLine[]
+  payments        InvoicePayment[]
+
+  @@index([appointmentId])
+}
+
+model InvoiceLine {
+  id          Int @id @default(autoincrement())
+  invoiceId   Int
+  sourceKey   String @unique
+  description String
+  amountMinor Int
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+}
+
+model InvoicePayment {
+  id          Int @id @default(autoincrement())
+  invoiceId   Int
+  amountMinor Int
+  method      String
+  reference   String?
+  actorId     String
+  requestKey  String @unique
+  createdAt   DateTime @default(now())
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+}
+
+model TestParameter {
+  id               String   @id @default(cuid())
+  laboratoryTestId String
+  name             String
+  unit             String?
+  referenceRange   String?
+  refLow           Float?
+  refHigh          Float?
+  resultType       String   @default("NUMBER") // NUMBER | TEXT | POSITIVE_NEGATIVE | DROPDOWN
+  options          String?
+  required         Boolean  @default(true)
+  displayOrder     Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  laboratoryTest LaboratoryTest    @relation(fields: [laboratoryTestId], references: [id], onDelete: Cascade)
+  results        TestResultValue[]
+
+  @@map("test_parameters")
+}
+
+model TestResultValue {
+  id               String   @id @default(cuid())
+  labTestRequestId Int
+  parameterId      String
+  value            String?
+  flag             String?  // NORMAL | LOW | HIGH | ABNORMAL | NA
+  enteredById      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  labTestRequest LabTestRequest @relation(fields: [labTestRequestId], references: [id], onDelete: Cascade)
+  parameter      TestParameter  @relation(fields: [parameterId], references: [id], onDelete: Cascade)
+  enteredBy      User?          @relation(fields: [enteredById], references: [id], onDelete: SetNull)
+
+  @@unique([labTestRequestId, parameterId])
+  @@map("test_result_values")
+}
+
+model TestDiscountRule {
+  id               String         @id @default(cuid())
+  percent          Float
+  instruction      String
+  laboratoryTestId String
+  laboratoryTest   LaboratoryTest @relation("TestToDiscountRules", fields: [laboratoryTestId], references: [id], onDelete: Cascade)
+
+  @@map("test_discount_rules")
+}
+
+model CareWard {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  kind     String
+  beds     CareBed[]
+}
+
+model CareBed {
+  id        Int            @id @default(autoincrement())
+  wardId    Int
+  label     String
+  enabled   Boolean        @default(true)
+  ward      CareWard       @relation(fields: [wardId], references: [id], onDelete: Restrict)
+  occupancy CareOccupancy?
+
+  @@unique([wardId, label])
+}
+
+model CareStay {
+  id                 Int            @id @default(autoincrement())
+  patientId          Int
+  doctorId           Int?
+  source             String
+  status             String         @default("WAITING")
+  arrivalReason      String
+  arrivedAt          DateTime       @default(now())
+  admittedAt         DateTime?
+  endedAt            DateTime?
+  patient            Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor             Doctor?        @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  occupancy          CareOccupancy?
+  events             CareEvent[]
+
+  @@index([patientId, arrivedAt])
+  @@index([doctorId, status])
+  @@index([source, status])
+}
+
+model CareOccupancy {
+  bedId      Int      @id
+  stayId     Int      @unique
+  startedAt  DateTime @default(now())
+  bed        CareBed  @relation(fields: [bedId], references: [id], onDelete: Restrict)
+  stay       CareStay @relation(fields: [stayId], references: [id], onDelete: Restrict)
+}
+
+model CareEvent {
+  id         Int      @id @default(autoincrement())
+  stayId     Int
+  kind       String
+  actorId    String
+  actorName  String
+  note       String?
+  data       String?
+  createdAt  DateTime @default(now())
+  stay       CareStay @relation(fields: [stayId], references: [id], onDelete: Restrict)
+
+  @@index([stayId, id])
+}
+
+model Supplier {
+  id          Int             @id @default(autoincrement())
+  name        String          @unique
+  contactName String?
+  email       String?
+  phone       String?
+  active      Boolean         @default(true)
+  orders      PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id         Int               @id @default(autoincrement())
+  supplierId Int
+  status     String            @default("ORDERED")
+  actorId    String
+  createdAt  DateTime          @default(now())
+  supplier   Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  lines      PurchaseLine[]
+  receipts   PurchaseReceipt[]
+
+  @@index([status, createdAt])
+}
+
+model PurchaseLine {
+  id            Int                   @id @default(autoincrement())
+  orderId       Int
+  medicineId    Int
+  quantity      Int
+  unitCostMinor Int
+  order         PurchaseOrder         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  medicine      Medicine              @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  receipts      PurchaseReceiptLine[]
+
+  @@unique([orderId, medicineId])
+}
+
+model PurchaseReceipt {
+  id         Int                   @id @default(autoincrement())
+  orderId    Int
+  reference  String
+  requestKey String                @unique
+  actorId    String
+  createdAt  DateTime              @default(now())
+  order      PurchaseOrder         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  lines      PurchaseReceiptLine[]
+
+  @@index([createdAt])
+}
+
+model PurchaseReceiptLine {
+  id         Int             @id @default(autoincrement())
+  receiptId  Int
+  lineId     Int
+  quantity   Int
+  movementId Int             @unique
+  receipt    PurchaseReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  line       PurchaseLine    @relation(fields: [lineId], references: [id], onDelete: Restrict)
+  movement   StockMovement   @relation(fields: [movementId], references: [id], onDelete: Restrict)
+
+  @@unique([receiptId, lineId])
+}
+
+model RosterShift {
+  id          Int      @id @default(autoincrement())
+  userId      String
+  department  String
+  startsAt    DateTime
+  endsAt      DateTime
+  cancelledAt DateTime?
+  actorId     String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, startsAt])
+  @@index([startsAt])
+}
+
+model Incident {
+  id          Int             @id @default(autoincrement())
+  title       String
+  category    String
+  severity    String
+  location    String
+  details     String
+  status      String          @default("OPEN")
+  reporterId  String
+  reporterName String
+  createdAt   DateTime        @default(now())
+  reviews     IncidentReview[]
+
+  @@index([reporterId, createdAt])
+  @@index([status, createdAt])
+}
+
+model IncidentReview {
+  id         Int      @id @default(autoincrement())
+  incidentId Int
+  status     String
+  note       String
+  actorId    String
+  actorName  String
+  createdAt  DateTime @default(now())
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+
+  @@index([incidentId, id])
+}
+
+model PatientPortalLink {
+  patientId Int      @id
+  userId    String   @unique
+  enabled   Boolean  @default(true)
+  linkedAt  DateTime @default(now())
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model PatientPortalInvite {
+  patientId Int      @id
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  actorId   String
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model AppointmentFeeSetting {
+  id              String   @id @default(cuid())
+  appointmentType String   @unique
+  fee             Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("appointment_fee_settings")
+}

@@ -1,0 +1,33 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { formatPkr } from '@/lib/money';
+import { button, dateTime, input, label, panel, useWorkspace } from '@/app/operations/ui';
+
+type PortalData = { patient: { id: number; firstName: string | null; lastName: string | null;
+  appointments: { id: number; appointmentType: string; appointmentDate: string | null; appointmentTime: string | null; status: string; doctor: { name: string } | null }[];
+  prescriptions: { id: number; createdAt: string; advice: string | null; followUp: string | null; medicines: { dosage: string; frequency: string; duration: string; instructions: string | null; medicine: { medicineName: string; strength: string } }[] }[];
+} | null; invoices?: { id: number; totalMinor: number; payments: { id: number; amountMinor: number }[] }[];
+  labs?: { id: number; name: string; completedAt: string | null; notes: string | null; rows: { parameterName: string; value: string | null; unit: string | null; referenceRange: string | null }[] }[];
+  discharges?: { id: number; endedAt: string | null; summary: string; instructions: string | null }[] };
+const sections = ['Appointments', 'Prescriptions', 'Lab results', 'Discharge', 'Billing'] as const;
+
+export default function PatientPortal() {
+  const { data, error, busy, run } = useWorkspace<PortalData>('/api/portal');
+  const [tab, setTab] = useState<typeof sections[number]>('Appointments');
+  const patient = data?.patient;
+  return <>{error && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{error}</p>}
+    {data && !patient && <form className={panel} onSubmit={event => { event.preventDefault(); const code = new FormData(event.currentTarget).get('code'); void run({ action: 'claim', code }, 'Portal access activated.'); }}>
+      <h2 className="font-semibold">Activate your portal access</h2><p>Ask the hospital for a one-time enrollment code after verifying your identity.</p>
+      <label>Enrollment code<input className={input} name="code" required maxLength={40} autoComplete="one-time-code" spellCheck={false} /></label><button className={button} disabled={busy}>Activate access</button>
+    </form>}
+    {patient && <><p className="font-semibold">{patient.firstName} {patient.lastName} · PAT-{String(patient.id).padStart(5, '0')}</p><nav className="flex flex-wrap gap-3" aria-label="Patient records">{sections.map(name => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)} className={`rounded border px-3 py-2 ${tab === name ? 'bg-blue-700 text-white' : ''}`}>{name}</button>)}</nav>
+      {tab === 'Appointments' && <section className={panel}>{patient.appointments.map(row => <p key={row.id}>{label(row.appointmentType)} · {row.appointmentDate?.slice(0, 10) ?? 'Date unavailable'} {row.appointmentTime ?? ''} · {row.doctor?.name ?? 'Doctor unassigned'} · {label(row.status)}</p>)}{!patient.appointments.length && <p>No appointments to show.</p>}</section>}
+      {tab === 'Prescriptions' && <section className={panel}>{patient.prescriptions.map(row => <details key={row.id}><summary className="cursor-pointer font-medium">Prescription #{row.id} · {dateTime(row.createdAt)}</summary>{row.medicines.map((med, index) => <p key={index}>{med.medicine.medicineName} · {med.medicine.strength} · {med.dosage} · {med.frequency} · {med.duration}{med.instructions && ` · ${med.instructions}`}</p>)}{row.advice && <p>{row.advice}</p>}{row.followUp && <p>{row.followUp}</p>}</details>)}{!patient.prescriptions.length && <p>No prescriptions to show.</p>}</section>}
+      {tab === 'Lab results' && <section className={panel}>{data.labs?.map(lab => <details key={lab.id}><summary className="cursor-pointer font-medium">{lab.name}{lab.completedAt && ` · ${dateTime(lab.completedAt)}`}</summary>{lab.rows.map((row, index) => <p key={index}>{row.parameterName} · {row.value ?? '—'} {row.unit ?? ''}{row.referenceRange && ` · Reference ${row.referenceRange}`}</p>)}{lab.notes && <p className="whitespace-pre-wrap">{lab.notes}</p>}</details>)}{!data.labs?.length && <p>No released lab reports to show.</p>}</section>}
+      {tab === 'Discharge' && <section className={panel}>{data.discharges?.map(row => <details key={row.id}><summary className="cursor-pointer font-medium">Care episode #{row.id}{row.endedAt && ` · ${dateTime(row.endedAt)}`}</summary><p className="whitespace-pre-wrap">{row.summary}</p><p className="whitespace-pre-wrap">{row.instructions}</p></details>)}{!data.discharges?.length && <p>No discharge summaries to show.</p>}</section>}
+      {tab === 'Billing' && <section className={panel}>{data.invoices?.map(row => <div key={row.id} className="border-b pb-2"><p>Invoice #{row.id} · Total {formatPkr(row.totalMinor)} · Balance {formatPkr(row.totalMinor - row.payments.reduce((sum, payment) => sum + payment.amountMinor, 0))}</p>{row.payments.map(payment => <Link className="mr-3 text-blue-700 underline" key={payment.id} href={`/billing/receipts/${payment.id}`}>Receipt #{payment.id}</Link>)}</div>)}{!data.invoices?.length && <p>No invoices to show.</p>}</section>}
+    </>}
+  </>;
+}

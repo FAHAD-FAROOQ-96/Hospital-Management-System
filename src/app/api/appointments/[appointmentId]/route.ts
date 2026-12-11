@@ -1,0 +1,67 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
+import prisma from '@/lib/dbConnect';
+import { authorizeRoleApi } from '@/lib/server-auth';
+import { appointmentReaderRoles, appointmentReadScope } from '@/lib/record-access';
+import { hospitalDate } from '@/modules/appointment/calendar';
+import { reserveSchedule, scheduleSchema, SchedulingError } from '@/modules/appointment/scheduling';
+
+const actions = z.discriminatedUnion('action', [
+  scheduleSchema.extend({ action: z.literal('reschedule') }),
+  z.object({ action: z.literal('cancel'), reason: z.string().trim().min(1).max(500) }),
+  z.object({ action: z.literal('check-in') }),
+  z.object({ action: z.literal('complete') }),
+]);
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ appointmentId: string }> }) {
+  const { denied, user } = await authorizeRoleApi(...appointmentReaderRoles);
+  if (denied) return denied;
+  const id = Number((await params).appointmentId);
+  const parsed = actions.safeParse(await request.json().catch(() => null));
+  if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
+    return NextResponse.json({ error: 'Invalid appointment or action.' }, { status: 400 });
+  }
+  const action = parsed.data;
+  if ((user.role === 'DOCTOR' && action.action !== 'complete') || (user.role === 'RECEPTIONIST' && action.action === 'complete')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  try {
+    const result = await prisma.$transaction(async tx => {
+      const visit = await tx.appointment.findUnique({ where: { id, AND: [appointmentReadScope(user)] } });
+      if (!visit) throw new SchedulingError('Appointment not found.', 404);
+      if (visit.status !== (action.action === 'complete' ? 'CHECKED_IN' : 'SCHEDULED')) {
+        throw new SchedulingError('This action is no longer available for the appointment.');
+      }
+      if (action.action === 'check-in' && visit.appointmentDate && visit.appointmentDate.toISOString().slice(0, 10) !== hospitalDate()) {
+        throw new SchedulingError('Check-in is available on the appointment date.');
+      }
+
+      let data: Prisma.AppointmentUncheckedUpdateInput = {};
+      let details: string | undefined;
+      switch (action.action) {
+        case 'reschedule': {
+          if (!visit.patientId) throw new SchedulingError('Link the appointment to a patient first.');
+          const schedule = { doctorId: action.doctorId, appointmentDate: action.appointmentDate, appointmentTime: action.appointmentTime };
+          data = await reserveSchedule(tx, schedule, visit.patientId, id);
+          details = JSON.stringify({
+            from: { doctorId: visit.doctorId, date: visit.appointmentDate, time: visit.appointmentTime },
+            to: { doctorId: schedule.doctorId, date: schedule.appointmentDate, time: schedule.appointmentTime },
+          });
+          break;
+        }
+        case 'check-in': data = { status: 'CHECKED_IN' }; break;
+        case 'cancel': data = { status: 'CANCELLED' }; details = action.reason; break;
+        case 'complete': data = { status: 'COMPLETED' }; break;
+      }
+      const updated = await tx.appointment.update({ where: { id }, data });
+      await tx.appointmentEvent.create({ data: { appointmentId: id, action: action.action, actorId: user.id, details } });
+      return { id: updated.id, status: updated.status, appointmentDate: updated.appointmentDate, appointmentTime: updated.appointmentTime, doctorId: updated.doctorId };
+    });
+    return NextResponse.json(result);
+  } catch (error) {
+    if (error instanceof SchedulingError) return NextResponse.json({ error: error.message }, { status: error.status });
+    throw error;
+  }
+}
