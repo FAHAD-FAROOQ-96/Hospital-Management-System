@@ -43,12 +43,21 @@ export default function Procurement() {
       const lines = order.lines.map(line => ({ ...line, remaining: line.quantity - line.receipts.reduce((sum, receipt) => sum + receipt.quantity, 0) }));
       return <section key={order.id} className={panel}><h3 className="font-semibold">PO #{order.id} · {order.supplier.name} · {label(order.status)}</h3><p>{dateTime(order.createdAt)}</p>
         <form className="space-y-2" onSubmit={event => { event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
-          const received = lines.map(line => ({ lineId: line.id, quantity: Number(values.get(String(line.id))) })).filter(line => line.quantity > 0);
+          const received = lines.map(line => {
+            const lot = String(values.get(`lot-${line.id}`) ?? '').trim();
+            const expiresOn = String(values.get(`expiry-${line.id}`) ?? '');
+            return { lineId: line.id, quantity: Number(values.get(String(line.id))), batch: lot || expiresOn ? { lot, expiresOn } : undefined };
+          }).filter(line => line.quantity > 0);
           const payload = { action: 'receive', orderId: order.id, reference: values.get('reference'), lines: received };
           const signature = JSON.stringify(payload); const requestKey = receipts.current.get(signature) ?? crypto.randomUUID(); receipts.current.set(signature, requestKey);
           void run({ ...payload, requestKey }, 'Receipt posted to medicine stock.').then(ok => { if (ok) { receipts.current.delete(signature); form.reset(); } });
-        }}>{lines.map(line => <label className="flex flex-wrap items-center gap-2" key={line.id}>{line.medicine.medicineName} · {line.quantity} ordered · {line.remaining} outstanding · {formatPkr(line.unitCostMinor)} per unit
-          {open && line.remaining > 0 && <input className={`${input} w-28`} aria-label={`Received units for ${line.medicine.medicineName}`} type="number" min="0" max={line.remaining} name={String(line.id)} placeholder="Received" />}</label>)}
+        }}>{lines.map(line => <div className="space-y-2" key={line.id}><p>{line.medicine.medicineName} · {line.quantity} ordered · {line.remaining} outstanding · {formatPkr(line.unitCostMinor)} per unit</p>
+          {open && line.remaining > 0 && <div className="grid gap-2 sm:grid-cols-3">
+            <label>Received units<input className={input} type="number" min="0" max={line.remaining} name={String(line.id)} /></label>
+            <label>Lot number<input className={input} name={`lot-${line.id}`} maxLength={80} /></label>
+            <label>Expiry date<input className={input} name={`expiry-${line.id}`} type="date" /></label>
+          </div>}</div>)}
+          {open && <p className="text-sm">Enter one lot per line per receipt. Receipts without lot and expiry go to unverified stock.</p>}
           {open && <div className="flex flex-wrap items-end gap-3"><label>Delivery reference<input className={input} name="reference" maxLength={120} required /></label><button className={button} disabled={busy}>Post receipt</button></div>}
         </form>
         {order.receipts.map(row => <p key={row.id}>Receipt #{row.id} · {row.reference} · {row.lines.reduce((sum, line) => sum + line.quantity, 0)} units · {dateTime(row.createdAt)}</p>)}

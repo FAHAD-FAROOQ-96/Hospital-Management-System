@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '@/lib/dbConnect';
 import { OutpatientError } from '@/lib/outpatient-errors';
+import { recordSpecimen, specimenIdentifier } from '@/lib/lab-specimen';
 
 type Actor = { id: string; name: string; role?: string | null };
 const id = z.number().int().positive();
@@ -10,7 +11,8 @@ const reference = z.string().trim().min(1).max(120);
 export const externalLabChange = z.discriminatedUnion('action', [
   z.object({ action: z.literal('partner'), id: id.optional(), name: reference, contact: z.string().trim().max(180), active: z.boolean() }),
   z.object({ action: z.literal('refer'), id, partnerId: id, reference, note: z.string().trim().max(2000).optional() }),
-  z.object({ action: z.enum(['dispatch', 'release', 'cancel']), id }),
+  z.object({ action: z.literal('dispatch'), id, identifier: specimenIdentifier.optional() }),
+  z.object({ action: z.enum(['release', 'cancel']), id }),
   z.object({ action: z.literal('receive'), id, reportReference: reference, resultText: z.string().trim().min(1).max(16000) }),
 ]);
 
@@ -18,7 +20,8 @@ export async function readExternalLabs(id?: number) {
   const [partners, orders, eligible] = await Promise.all([
     prisma.externalLabPartner.findMany({ orderBy: { name: 'asc' } }),
     prisma.externalLabOrder.findMany({ where: { labTestRequestId: id }, orderBy: { labTestRequestId: 'desc' }, take: id ? 1 : 80,
-      include: { request: { select: { id: true, testName: true, patient: { select: { firstName: true, lastName: true } }, status: true } }, events: { orderBy: { id: 'asc' } } } }),
+      include: { request: { select: { id: true, testName: true, patient: { select: { firstName: true, lastName: true } }, status: true,
+        specimen: { select: { identifier: true } } } }, events: { orderBy: { id: 'asc' } } } }),
     prisma.labTestRequest.findMany({ where: { id, status: { in: ['PENDING', 'SAMPLE_COLLECTED'] }, referral: null, result: null, results: { none: {} } },
       select: { id: true, testName: true, patient: { select: { firstName: true, lastName: true } }, status: true }, orderBy: { id: 'desc' }, take: id ? 1 : 80 }),
   ]);
@@ -51,6 +54,7 @@ export async function changeExternalLab(actor: Actor, input: z.infer<typeof exte
       switch (input.action) {
         case 'dispatch':
           if (order.status !== 'REFERRED') throw new OutpatientError('This referral is no longer awaiting dispatch.');
+          await recordSpecimen(tx, input.id, actor.id, input.identifier);
           data.status = 'SENT'; data.sentAt = new Date();
           await tx.labTestRequest.update({ where: { id: input.id }, data: { status: 'IN_PROGRESS' } });
           break;

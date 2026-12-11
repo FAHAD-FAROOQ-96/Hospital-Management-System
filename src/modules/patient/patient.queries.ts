@@ -48,9 +48,10 @@ export async function getPatientHistory(patientId: number, doctorUserId: string)
 
   // 3. Fetch lab test requests
   const labTestRequests = await prisma.labTestRequest.findMany({
-    where: { patientId },
+    where: { patientId, doctor: { userId: doctorUserId } },
     orderBy: { requestedAt: 'desc' },
     include: {
+      reportRevisions: { take: 1, orderBy: { version: 'desc' }, select: { version: true } },
       doctor: true,
       laboratoryTest: true,
       result: {

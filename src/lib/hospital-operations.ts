@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '@/lib/dbConnect';
 import { OutpatientError } from '@/lib/outpatient-errors';
 import { computeMedicineStatus } from '@/modules/inventory/medicine/medicine.service';
+import { batchIdentity, receiveBatch } from '@/lib/stock-batches';
 
 export const managers = ['ADMIN', 'SUPER_ADMIN'] as const;
 export const staffRoles = [...managers, 'RECEPTIONIST', 'NURSE', 'DOCTOR', 'PHARMACIST', 'LAB_TECHNICIAN', 'RADIOLOGY_TECHNICIAN', 'RADIOLOGIST'] as const;
@@ -14,7 +15,7 @@ const supplier = z.object({ name: text.max(120), contactName: z.string().trim().
 export const procurementChange = z.discriminatedUnion('action', [
   supplier.extend({ action: z.literal('supplier'), id: positiveId.optional() }),
   z.object({ action: z.literal('order'), supplierId: positiveId, lines: z.array(z.object({ medicineId: positiveId, quantity, unitCostMinor: z.number().int().min(0).max(100000000) })).min(1).max(50) }),
-  z.object({ action: z.literal('receive'), orderId: positiveId, reference: text.max(120), requestKey: z.uuid(), lines: z.array(z.object({ lineId: positiveId, quantity })).min(1).max(50) }),
+  z.object({ action: z.literal('receive'), orderId: positiveId, reference: text.max(120), requestKey: z.uuid(), lines: z.array(z.object({ lineId: positiveId, quantity, batch: batchIdentity.optional() })).min(1).max(50) }),
   z.object({ action: z.literal('close'), orderId: positiveId }),
 ]);
 
@@ -38,10 +39,17 @@ export async function changeProcurement(actorId: string, input: z.infer<typeof p
       return tx.purchaseOrder.create({ data: { supplierId: input.supplierId, actorId, lines: { create: input.lines } } });
     }
     if (input.action === 'receive') {
-      const previous = await tx.purchaseReceipt.findUnique({ where: { requestKey: input.requestKey }, include: { lines: true } });
+      const previous = await tx.purchaseReceipt.findUnique({ where: { requestKey: input.requestKey }, include: { lines: { include: {
+        movement: { include: { batchAllocations: { include: { batch: true } } } },
+      } } } });
       if (previous) {
         if (previous.actorId !== actorId || previous.orderId !== input.orderId || previous.reference !== input.reference || previous.lines.length !== input.lines.length ||
-          previous.lines.some(line => input.lines.filter(item => item.lineId === line.lineId && item.quantity === line.quantity).length !== 1)) throw new OutpatientError('This receipt key was already used.');
+          previous.lines.some(line => {
+            const matches = input.lines.filter(item => item.lineId === line.lineId);
+            const item = matches[0];
+            const batch = line.movement.batchAllocations[0]?.batch;
+            return matches.length !== 1 || item.quantity !== line.quantity || item.batch?.lot !== batch?.lot || item.batch?.expiresOn !== batch?.expiresOn;
+          })) throw new OutpatientError('This receipt key was already used.');
         return previous;
       }
     }
@@ -61,8 +69,12 @@ export async function changeProcurement(actorId: string, input: z.infer<typeof p
       if (!incoming) continue;
       if (line.medicine.deletedAt) throw new OutpatientError('A received line refers to an archived medicine.');
       const balanceAfter = line.medicine.stock + incoming;
+      if (balanceAfter > 2147483647) throw new OutpatientError('The receipt would put stock out of range.');
+      const lot = input.lines.find(item => item.lineId === line.id)?.batch;
+      const batch = lot ? await receiveBatch(tx, line.medicineId, lot.lot, lot.expiresOn, incoming) : null;
       await tx.medicine.update({ where: { id: line.medicineId }, data: { stock: balanceAfter, status: line.medicine.status === 'DISCONTINUED' ? 'DISCONTINUED' : computeMedicineStatus(balanceAfter, line.medicine.minimumStock) } });
-      const movement = await tx.stockMovement.create({ data: { medicineId: line.medicineId, kind: 'PURCHASE_RECEIPT', quantityDelta: incoming, balanceAfter, actorId } });
+      const movement = await tx.stockMovement.create({ data: { medicineId: line.medicineId, kind: 'PURCHASE_RECEIPT', quantityDelta: incoming, balanceAfter, actorId,
+        ...(batch ? { batchAllocations: { create: { batchId: batch.id, quantityDelta: incoming, bucket: 'ON_HAND' } } } : {}) } });
       await tx.purchaseReceiptLine.create({ data: { lineId: line.id, quantity: incoming, receiptId: receipt.id, movementId: movement.id } });
     }
     await tx.purchaseOrder.update({ where: { id: order.id }, data: { status: outstanding ? 'PARTIAL' : 'RECEIVED' } });

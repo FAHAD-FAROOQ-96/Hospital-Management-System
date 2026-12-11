@@ -27,6 +27,7 @@ export async function GET() {
       prescriptions: { take: 25, orderBy: { id: 'desc' }, select: { id: true, createdAt: true, advice: true, followUp: true,
         medicines: { select: { dosage: true, frequency: true, duration: true, instructions: true, medicine: { select: { medicineName: true, strength: true } } } } } },
       labTestRequests: { take: 50, where: { status: 'COMPLETED' }, orderBy: { id: 'desc' }, select: { id: true, testName: true, completedAt: true, resultNotes: true, textResult: true, releasedReport: true,
+        reportRevisions: { orderBy: { version: 'desc' }, take: 1, select: { snapshot: true, version: true, publishedAt: true } },
         result: { select: { parameters: { select: { parameterName: true, resultValue: true, unit: true, referenceRange: true } } } },
         results: { select: { value: true, parameter: { select: { name: true, unit: true, referenceRange: true } } } } } },
       careStays: { take: 25, where: { status: { in: ['DISCHARGED', 'REFERRED'] } }, orderBy: { id: 'desc' }, select: { id: true, endedAt: true, status: true,
@@ -45,6 +46,12 @@ export async function GET() {
   ]);
   const { labTestRequests, careStays, ...patient } = linked.patient;
   return NextResponse.json({ patient, imaging, invoices: invoices.map(({ lines, payerClaim, ...invoice }) => ({ ...invoice, totals: invoiceTotals({ ...invoice, lines, payerClaim }) })), labs: labTestRequests.map(lab => {
+    const revision = lab.reportRevisions[0];
+    if (revision) {
+      const snapshot = JSON.parse(revision.snapshot) as { name: string; rows: unknown[]; textResult: string | null; notes: string | null };
+      return { id: lab.id, name: snapshot.name, completedAt: revision.publishedAt, notes: [snapshot.textResult, snapshot.notes].filter(Boolean).join('\n\n'),
+        rows: snapshot.rows, version: revision.version };
+    }
     const snapshot = lab.releasedReport ? JSON.parse(lab.releasedReport) as { name: string; rows: unknown[] } : null;
     const rows = snapshot?.rows ?? (lab.results.length ? lab.results.map(row => ({ parameterName: row.parameter.name, unit: row.parameter.unit, referenceRange: row.parameter.referenceRange, value: row.value })) :
       lab.result?.parameters.map(row => ({ parameterName: row.parameterName, unit: row.unit, referenceRange: row.referenceRange, value: String(row.resultValue) })) ?? []);

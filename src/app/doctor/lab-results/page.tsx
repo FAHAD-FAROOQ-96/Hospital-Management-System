@@ -1,5 +1,6 @@
 import { Prisma, type LabTestRequestStatus } from '@prisma/client';
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSession, requireDoctor } from '@/lib/server-auth';
 import { ensureDoctorProfileForUser } from '@/modules/appointment/appointment.queries';
@@ -15,6 +16,7 @@ type LabResultRow = {
   resultDate: Date | null;
   followUpDate: Date | null;
   resultNotes: string | null;
+  reportRevisions: { version: number }[];
   prescription?: {
     appointment?: {
       firstName?: string | null;
@@ -107,6 +109,7 @@ async function DoctorLabResultsTable({
         where,
         orderBy: { requestedAt: 'desc' },
         include: {
+          reportRevisions: { take: 1, orderBy: { version: 'desc' }, select: { version: true } },
           prescription: {
             include: { appointment: true },
           },
@@ -167,7 +170,7 @@ async function DoctorLabResultsTable({
                     <tr key={result.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 text-sm text-gray-700">{patientName}</td>
                       <td className="px-6 py-4 text-sm text-gray-700">{result.testName}</td>
-                      <td className="px-6 py-4 text-sm text-gray-700">{result.status === 'COMPLETED' ? result.textResult || '—' : '—'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-700">{result.reportRevisions[0] ? `Corrected v${result.reportRevisions[0].version}` : result.status === 'COMPLETED' ? result.textResult || '—' : '—'}</td>
                       <td className="px-6 py-4 text-sm text-gray-700">
                         {result.resultDate ? new Date(result.resultDate).toLocaleDateString([], {
                           day: '2-digit', month: 'short', year: 'numeric'
@@ -178,7 +181,7 @@ async function DoctorLabResultsTable({
                           day: '2-digit', month: 'short', year: 'numeric'
                         }) : '—'}
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-700 max-w-xs truncate">{result.status === 'COMPLETED' ? result.resultNotes || '—' : '—'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-700 max-w-xs truncate">{result.status === 'COMPLETED' && !result.reportRevisions.length ? result.resultNotes || '—' : '—'}</td>
                       <td className="px-6 py-4 text-sm">
                         <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusClass}`}>
                           {result.status}
@@ -243,6 +246,7 @@ export default async function DoctorLabResultsPage({
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Lab Results</h1>
+          <Link className="text-blue-700 underline" href="/lab/critical">Outstanding critical results</Link>
           <p className="mt-1 text-sm text-gray-500">Your patient results and test history.</p>
         </div>
       </div>

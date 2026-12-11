@@ -6,7 +6,8 @@ import prisma from '@/lib/dbConnect';
 import { requireRole } from '@/lib/server-auth';
 import { labReaderRoles, labReadScope, labStaffRoles } from '@/lib/record-access';
 import { changeLabOrder, labChange } from '@/lib/lab-order';
-import type { ResultFormData, ReportRow } from '@/types/lab-template.types';
+import { readLabSnapshots, reportSafetyInclude } from '@/lib/lab-report-safety';
+import type { ResultFormData } from '@/types/lab-template.types';
 
 async function requireLabAccess() {
   return requireRole(...labStaffRoles);
@@ -26,6 +27,7 @@ export async function getResultFormData(labTestRequestId: number): Promise<Resul
       doctor: true,
       laboratoryTest: { include: { parameters: { orderBy: { displayOrder: 'asc' } }, discountRules: { orderBy: { percent: 'asc' } } } },
       results: true,
+      specimen: true,
     },
   });
 
@@ -50,6 +52,7 @@ export async function getResultFormData(labTestRequestId: number): Promise<Resul
     doctor: { name: request.doctor?.name ?? null },
     laboratoryTest: request.laboratoryTest as ResultFormData["laboratoryTest"],
     testName: request.testName,
+    specimenId: request.specimen?.identifier ?? null,
     results,
     resultNotes: request.resultNotes ?? null,
     resultDate: request.resultDate ? request.resultDate.toISOString() : null,
@@ -79,56 +82,29 @@ export async function saveTestResults(input: SaveResultsInput) {
   revalidatePath('/laboratory/tests');
   return getResultFormData(labTestRequestId);
 }
-export async function getLabReport(labTestRequestId: number) {
+export async function getLabReport(id: number) {
   const { user } = await requireRole(...labReaderRoles);
-  if (!Number.isSafeInteger(labTestRequestId) || labTestRequestId < 1) notFound();
-  const request = await prisma.labTestRequest.findUnique({
-    where: { id: labTestRequestId, AND: [labReadScope(user)], ...(user.role === 'DOCTOR' ? { status: 'COMPLETED' } : {}) },
-    include: {
-      prescription: {
-        include: {
-          appointment: true,
-        },
-      },
-      laboratoryTest: { include: { parameters: { orderBy: { displayOrder: 'asc' } } } },
-      results: true,
-      result: { include: { parameters: true } },
-    },
+  if (!Number.isSafeInteger(id) || id < 1) notFound();
+  const request = await prisma.labTestRequest.findFirst({
+    where: { id, AND: [labReadScope(user)], ...(user.role === 'DOCTOR' ? { status: 'COMPLETED' } : {}) },
+    include: { ...reportSafetyInclude, prescription: { select: { appointment: { select: { firstName: true, lastName: true } } } } },
   });
   if (!request) notFound();
-
-  const appointment = request.prescription?.appointment;
-  const resultsByParam = new Map(request.results.map((r: any) => [r.parameterId, r]));
-
-  const snapshot = request.releasedReport ? JSON.parse(request.releasedReport) as { name: string; rows: ReportRow[] } : null;
-  const rows: ReportRow[] = snapshot?.rows ?? (request.laboratoryTest && request.results.length
-    ? request.laboratoryTest.parameters.map((p: any) => {
-        const result = resultsByParam.get(p.id) as any;
-        return {
-          parameterName: p.name,
-          unit: p.unit,
-          referenceRange: p.referenceRange,
-          value: result?.value ?? null,
-          flag: result?.flag ?? null,
-        };
-      })
-    : (request.result?.parameters ?? []).map((p) => ({
-        parameterName: p.parameterName,
-        unit: p.unit,
-        referenceRange: p.referenceRange,
-        value: String(p.resultValue),
-        flag: p.flag as ReportRow["flag"],
-      })));
-
+  const appointment = request.prescription.appointment;
+  const { original, current, version } = readLabSnapshots(request);
   return {
-    patientName: appointment ? `${appointment.firstName} ${appointment.lastName}` : 'Unknown Patient',
-    testName: snapshot?.name ?? request.laboratoryTest?.name ?? request.testName,
-    status: request.status,
-    resultDate: (request.resultDate ?? request.result?.performedAt)?.toISOString() ?? null,
-    completedAt: request.completedAt ? request.completedAt.toISOString() : null,
-    followUpDate: request.followUpDate ? request.followUpDate.toISOString() : null,
-    textResult: request.textResult ?? null,
-    resultNotes: request.resultNotes ?? request.result?.comment ?? null,
-    rows,
+    patientName: [appointment.firstName, appointment.lastName].join(' '),
+    testName: current.name, status: request.status, rows: current.rows, textResult: current.textResult, resultNotes: current.notes,
+    resultDate: (request.reportRevisions[0]?.publishedAt ?? request.resultDate ?? request.result?.performedAt)?.toISOString() ?? null,
+    followUpDate: request.followUpDate?.toISOString() ?? null,
+    original, version, specimenId: request.specimen?.identifier ?? null, canManage: user.role !== 'DOCTOR',
+    revisions: request.reportRevisions.map(row => {
+      const { name, rows, textResult, notes } = JSON.parse(row.snapshot) as typeof original;
+      return { version: row.version, reason: row.reason, authorName: row.authorName,
+        publishedAt: row.publishedAt.toISOString(), name, rows, textResult, notes };
+    }),
+    alerts: request.criticalAlerts.map(row => ({ id: row.id, message: row.message, version: row.version, authorName: row.authorName,
+      flaggedAt: row.flaggedAt.toISOString(), acknowledgement: row.acknowledgement ? { actorName: row.acknowledgement.actorName,
+        acknowledgedAt: row.acknowledgement.acknowledgedAt.toISOString(), note: row.acknowledgement.note } : null })),
   };
 }

@@ -466,7 +466,7 @@ export default async function PatientHistoryPage(props: {
                                href={`/doctor/lab-results/${l.id}`}
                                className="text-sm font-medium text-blue-700 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
                              >
-                               View original report
+                               {l.reportRevisions[0] ? `View corrected report v${l.reportRevisions[0].version}` : 'View report'}
                              </Link>
                            )}
                          </div>
@@ -474,7 +474,7 @@ export default async function PatientHistoryPage(props: {
                        
                        {/* Result Parameters */}
                        <div className="p-0">
-                         {l.status !== 'COMPLETED' ? <p className="p-4 text-sm text-gray-500">Results await release.</p> : l.releasedReport ? null : l.results && l.results.length > 0 ? (
+                         {l.status !== 'COMPLETED' ? <p className="p-4 text-sm text-gray-500">Results await release.</p> : l.releasedReport || l.reportRevisions.length ? null : l.results && l.results.length > 0 ? (
                            <table className="w-full text-left text-sm text-gray-500 dark:text-gray-400">
                               <thead className="bg-gray-50 dark:bg-gray-800/30 text-xs uppercase border-b border-gray-200 dark:border-gray-700">
                                 <tr>

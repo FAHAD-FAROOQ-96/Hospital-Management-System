@@ -7,7 +7,7 @@ import { button, dateTime, input, label, panel, useWorkspace } from '@/app/opera
 type Chart = { stay: { status: string; patient: { firstName: string | null; lastName: string | null };
   doses: { id: number; medicineName: string; dose: string; route: string; notes: string | null; dueAt: string; stockUnits: number; status: string;
     orderedAt: string; orderedByName: string; chartedAt: string | null; administeredAt: string | null; chartedByName: string | null; chartNote: string | null;
-    medicine: { stock: number } }[] }; medicines: { id: number; medicineName: string; dosageForm: string; strength: string }[] };
+    medicine: { stock: number }; movement: { batchAllocations: { batchId: number; quantityDelta: number; batch: { lot: string; expiresOn: string } }[] } | null }[] }; medicines: { id: number; medicineName: string; dosageForm: string; strength: string }[] };
 
 function localTimestamp(value: string) {
   return `${value}${value.length === 16 ? ':00' : ''}+05:00`;
@@ -49,6 +49,7 @@ export default function MedicationChart({ id, role }: { id: number; role: string
       <h3 className="font-medium">{dose.medicineName} · {label(dose.status)}</h3><p>{dose.dose} · {dose.route} · Due {dateTime(dose.dueAt)}</p>
       <p>{dose.stockUnits} inventory units · Ordered by {dose.orderedByName} · {dateTime(dose.orderedAt)}</p>{dose.notes && <p>{dose.notes}</p>}
       {dose.administeredAt && <p>Administered {dateTime(dose.administeredAt)}</p>}{dose.chartedAt && <p>Recorded by {dose.chartedByName} · {dateTime(dose.chartedAt)}{dose.chartNote && ` · ${dose.chartNote}`}</p>}
+      {dose.movement?.batchAllocations.map(row => <p key={row.batchId}>Lot {row.batch.lot} · {-row.quantityDelta} units · Expiry {row.batch.expiresOn}</p>)}
       {active && dose.status === 'ORDERED' && <div className="flex gap-3 text-blue-700">
         {role === 'NURSE' && <><button type="button" onClick={() => setEditing({ id: dose.id, action: 'administer' })}>Record administration</button><button type="button" onClick={() => setEditing({ id: dose.id, action: 'omit' })}>Record omitted dose</button></>}
         {role === 'DOCTOR' && <button type="button" onClick={() => setEditing({ id: dose.id, action: 'cancel' })}>Cancel order</button>}

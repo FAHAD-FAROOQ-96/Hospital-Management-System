@@ -22,6 +22,7 @@ export function ResultForm({ initialData }: { initialData: ResultFormData }) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [showRequired, setShowRequired] = useState(false);
+  const [specimen, setSpecimen] = useState('');
   const [isPending, startTransition] = useTransition();
 
   const isCompleted = data.status === 'COMPLETED';
@@ -33,10 +34,10 @@ export function ResultForm({ initialData }: { initialData: ResultFormData }) {
     setError(null);
     startTransition(async () => {
       try {
-        const response = await fetch(`/api/lab/orders/${data.labTestRequestId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+        const response = await fetch(`/api/lab/orders/${data.labTestRequestId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, identifier: specimen.trim() || undefined }) });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error);
-        setData(previous => ({ ...previous, status: result.status }));
+        setData(previous => ({ ...previous, status: result.status, specimenId: result.specimen?.identifier ?? previous.specimenId }));
       } catch (error) { setError(error instanceof Error ? error.message : 'Could not update the order.'); }
     });
   }
@@ -102,6 +103,7 @@ export function ResultForm({ initialData }: { initialData: ResultFormData }) {
             <InfoRow label="Gender" value={data.patient.gender} />
             <InfoRow label="Doctor" value={data.doctor.name} />
             <InfoRow label="Sample Type" value={data.laboratoryTest?.sampleType} />
+            <InfoRow label="Specimen ID" value={data.specimenId} />
           </div>
 
           <div>
@@ -225,7 +227,10 @@ export function ResultForm({ initialData }: { initialData: ResultFormData }) {
           {isCompleted && <div className="bg-teal-50 border border-teal-200 text-teal-700 text-sm rounded-lg px-4 py-3">This report is completed and locked.</div>}
         </div>
 
-        {nextAction && <div className="p-6"><button disabled={isPending} onClick={() => advance(nextAction)} className="rounded bg-teal-700 px-4 py-2 text-white">{nextAction === 'collect' ? 'Collect sample' : 'Start processing'}</button></div>}
+        {nextAction && <div className="flex flex-wrap items-end gap-3 p-6">{nextAction === 'collect' && <label>Existing specimen label (optional)
+          <input className="block rounded border p-2" maxLength={80} value={specimen} onChange={event => setSpecimen(event.target.value)} /></label>}
+          <button disabled={isPending} onClick={() => advance(nextAction)} className="rounded bg-teal-700 px-4 py-2 text-white">{nextAction === 'collect' ? 'Collect sample' : 'Start processing'}</button></div>}
+        {data.status === 'COMPLETED' && <a className="block p-6 text-teal-800 underline" href={`/lab/requests/${data.labTestRequestId}/report`}>Open released report</a>}
         {canEdit && (
           <div className="border-t-2 border-gray-200 px-8 py-5 bg-gray-50 flex justify-end gap-3">
             <button onClick={() => handleSave(false)} disabled={isPending} className="px-5 py-2 border border-gray-300 text-black rounded-lg font-medium bg-white hover:bg-gray-50 disabled:opacity-60">

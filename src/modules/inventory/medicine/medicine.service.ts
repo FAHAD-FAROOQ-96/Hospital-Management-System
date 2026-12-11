@@ -155,6 +155,12 @@ export const updateMedicine = async (id: number, data: UpdateMedicineInput, acto
 
     const stock        = data.stock        ?? existing.stock;
     const minimumStock = data.minimumStock ?? existing.minimumStock;
+    if (stock < existing.stock) {
+      const { _sum } = await tx.medicineBatch.aggregate({ where: { medicineId: id }, _sum: { onHand: true, quarantined: true } });
+      if (stock < (_sum.onHand ?? 0) + (_sum.quarantined ?? 0)) {
+        throw new Error('Adjust tracked stock through the pharmacy batch ledger.');
+      }
+    }
 
     // Preserve DISCONTINUED if not explicitly changing status
     let newStatus: MedicineStatus;

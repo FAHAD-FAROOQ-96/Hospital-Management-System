@@ -13,6 +13,7 @@ const operations = '20261211000300_hospital_operations_and_portal';
 const financialAdjustments = '20261211000400_inpatient_medication_and_refunds';
 const diagnostics = '20261211000500_diagnostics_and_payer_billing';
 const clinicalRecords = '20261211000600_outpatient_clinical_records';
+const labAndBatches = '20261212000100_specimens_report_safety_and_batches';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -228,5 +229,26 @@ test('clinical records preserve legacy visits and keep signed notes and amendmen
   `);
   assert.throws(() => db.prepare("INSERT INTO PatientAllergyResolution (allergyId, appointmentId, reason, actorId, actorName) VALUES (1, ?, 'Correction', 'doctor', 'Test doctor')").run(other), /match the encounter patient/);
   assert.throws(() => db.prepare("INSERT INTO OutpatientVital (appointmentId, actorId, actorName, actorRole, pulse, requestKey, replacesId, correctionReason) VALUES (?, 'nurse', 'Test nurse', 'NURSE', 81, 'replacement', 1, 'Correction')").run(other), /same encounter/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('lab and batch migration preserves physical stock and constrains lot allocations', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, clinicalRecords);
+  db.exec(`
+    INSERT INTO Medicine (id, medicineName, strength, dosageForm, stock, updatedAt)
+    VALUES (1, 'Legacy stock', 'Synthetic', 'Tablet', 17, CURRENT_TIMESTAMP),
+           (2, 'Other medicine', 'Synthetic', 'Tablet', 0, CURRENT_TIMESTAMP);
+    INSERT INTO StockMovement (id, medicineId, kind, quantityDelta, balanceAfter) VALUES (1, 1, 'OPENING', 17, 17);
+  `);
+  const before = db.prepare('SELECT * FROM StockMovement').all();
+  applyThrough(db, labAndBatches, labAndBatches);
+  assert.deepEqual(db.prepare('SELECT * FROM StockMovement').all(), before);
+  assert.equal(db.prepare('SELECT stock FROM Medicine WHERE id = 1').get().stock, 17);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM MedicineBatch').get().count, 0);
+  db.exec("INSERT INTO MedicineBatch (id, medicineId, lot, expiresOn, onHand) VALUES (1, 1, 'SYNTHETIC', '2099-01-01', 17), (2, 2, 'OTHER', '2099-01-01', 0)");
+  assert.throws(() => db.exec("INSERT INTO StockBatchAllocation (movementId, batchId, quantityDelta, bucket) VALUES (1, 2, 1, 'ON_HAND')"), /medicine must match/);
+  assert.throws(() => db.exec('UPDATE MedicineBatch SET onHand = -1 WHERE id = 1'), /CHECK constraint failed/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

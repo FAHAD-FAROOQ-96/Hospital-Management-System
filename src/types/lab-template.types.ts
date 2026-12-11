@@ -36,6 +36,7 @@ export interface ResultFormValue {
 
 export interface ResultFormData {
   labTestRequestId: number;
+  specimenId: string | null;
   status: string;
   patient: { name: string; patientId: number; age: number | string | null; gender: string | null };
   doctor: { name: string | null };

@@ -4,6 +4,8 @@ import prisma from '@/lib/dbConnect';
 import { authorizeRoleApi } from '@/lib/server-auth';
 import { pharmacyAction, pharmacyRoles, recordDispense } from '@/lib/pharmacy';
 import { outpatientErrorResponse } from '@/lib/outpatient-errors';
+import { allocationDisplay, batchDisplay, stockBreakdown } from '@/lib/stock-batches';
+import { hospitalDate } from '@/modules/appointment/calendar';
 
 export async function GET(request: Request) {
   const { denied } = await authorizeRoleApi(...pharmacyRoles);
@@ -14,13 +16,19 @@ export async function GET(request: Request) {
   if (appointmentId.success) {
     const appointment = await prisma.appointment.findUnique({ where: { id: appointmentId.data }, select: {
       id: true, firstName: true, lastName: true, prescription: { select: { medicines: { include: {
-        medicine: { select: { medicineName: true, strength: true, stock: true, unitPriceMinor: true } },
-        movements: { orderBy: { id: 'asc' }, select: { id: true, kind: true, quantityDelta: true, returnOfId: true } },
+        medicine: { select: { id: true, medicineName: true, strength: true, stock: true, unitPriceMinor: true, batches: { select: batchDisplay } } },
+        movements: { orderBy: { id: 'asc' }, select: { id: true, kind: true, quantityDelta: true, returnOfId: true, batchAllocations: allocationDisplay } },
       } } } },
     } });
-    return appointment ? NextResponse.json(appointment) : NextResponse.json({ error: 'Appointment not found.' }, { status: 404 });
+    if (!appointment) return NextResponse.json({ error: 'Appointment not found.' }, { status: 404 });
+    const today = hospitalDate();
+    return NextResponse.json({ ...appointment, prescription: appointment.prescription ? { medicines: appointment.prescription.medicines.map(item => {
+      const { batches, ...medicine } = item.medicine;
+      return { ...item, medicine: { ...medicine, ...stockBreakdown(medicine.stock, batches, today) } };
+    }) } : null });
   }
-  if (medicineId.success) return NextResponse.json(await prisma.stockMovement.findMany({ where: { medicineId: medicineId.data }, orderBy: { id: 'desc' }, take: 50 }));
+  if (medicineId.success) return NextResponse.json(await prisma.stockMovement.findMany({ where: { medicineId: medicineId.data }, orderBy: { id: 'desc' }, take: 50,
+    include: { batchAllocations: allocationDisplay } }));
   const term = q.get('q')?.trim().slice(0, 100) ?? '';
   return NextResponse.json(await prisma.medicine.findMany({ where: { deletedAt: null, medicineName: { contains: term } }, orderBy: { medicineName: 'asc' }, take: 30,
     select: { id: true, medicineName: true, strength: true, stock: true, unitPriceMinor: true } }));

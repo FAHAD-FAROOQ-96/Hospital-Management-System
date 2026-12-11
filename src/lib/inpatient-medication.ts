@@ -3,6 +3,7 @@ import prisma from '@/lib/dbConnect';
 import { computeMedicineStatus } from '@/modules/inventory/medicine/medicine.service';
 import { doctorScope, type CareActor } from '@/lib/care';
 import { OutpatientError } from '@/lib/outpatient-errors';
+import { allocationDisplay, reserveBatches } from '@/lib/stock-batches';
 
 export const marReaders = ['DOCTOR', 'NURSE', 'ADMIN', 'SUPER_ADMIN'] as const;
 const id = z.number().int().positive();
@@ -18,7 +19,8 @@ export const medicationChange = z.discriminatedUnion('action', [
 export async function readMedicationChart(stayId: number, actor: CareActor) {
   const stay = await prisma.careStay.findUnique({ where: { id: stayId, AND: [doctorScope(actor)] }, select: {
     id: true, status: true, admittedAt: true, patient: { select: { id: true, firstName: true, lastName: true } },
-    doses: { orderBy: [{ dueAt: 'asc' }, { id: 'asc' }], include: { medicine: { select: { strength: true, stock: true } } } },
+    doses: { orderBy: [{ dueAt: 'asc' }, { id: 'asc' }], include: { medicine: { select: { strength: true, stock: true } },
+      movement: { select: { batchAllocations: allocationDisplay } } } },
   } });
   if (!stay) throw new OutpatientError('Care episode not found.', 404);
   const medicines = actor.role === 'DOCTOR' && stay.status === 'ADMITTED' ? await prisma.medicine.findMany({
@@ -54,9 +56,10 @@ export async function changeMedication(stayId: number, actor: CareActor, input: 
       if (medicine.deletedAt || medicine.status === 'DISCONTINUED') throw new OutpatientError('This medicine is no longer active.');
       const balanceAfter = medicine.stock - dose.stockUnits;
       if (balanceAfter < 0) throw new OutpatientError('Insufficient stock to chart the ordered quantity.');
+      const allocations = await reserveBatches(tx, medicine.id, dose.stockUnits);
       await tx.medicine.update({ where: { id: medicine.id }, data: { stock: balanceAfter, status: computeMedicineStatus(balanceAfter, medicine.minimumStock) } });
       const movement = await tx.stockMovement.create({ data: { medicineId: medicine.id, kind: 'INPATIENT_ADMINISTRATION', quantityDelta: -dose.stockUnits,
-        balanceAfter, unitPriceMinor: medicine.unitPriceMinor, actorId: actor.id } });
+        balanceAfter, unitPriceMinor: medicine.unitPriceMinor, actorId: actor.id, batchAllocations: { create: allocations } } });
       movementId = movement.id;
     }
     return tx.inpatientDose.update({ where: { id: dose.id }, data: {

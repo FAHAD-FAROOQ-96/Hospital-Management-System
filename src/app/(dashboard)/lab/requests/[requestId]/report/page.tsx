@@ -1,4 +1,5 @@
 import { getLabReport } from '@/lib/actions/lab-result.actions';
+import ReportSafety from './ReportSafety';
 
 const FLAG_STYLES: Record<string, string> = {
   NORMAL: 'bg-emerald-100 text-emerald-800',
@@ -35,6 +36,7 @@ export default async function LabReportPage({
             <div><span className="font-semibold text-gray-600 block">Status</span>{report.status}</div>
             <div><span className="font-semibold text-gray-600 block">Result Date</span>{formatDate(report.resultDate)}</div>
             <div><span className="font-semibold text-gray-600 block">Follow-Up</span>{formatDate(report.followUpDate)}</div>
+            <div><span className="font-semibold text-gray-600 block">Specimen ID</span>{report.specimenId ?? 'Unrecorded'}</div>
           </div>
 
           {report.rows.length > 0 ? (
@@ -81,6 +83,7 @@ export default async function LabReportPage({
               <p className="text-sm text-black whitespace-pre-wrap">{report.resultNotes}</p>
             </div>
           )}
+          {report.status === 'COMPLETED' && <ReportSafety id={Number(requestId)} report={report} />}
         </div>
       </div>
     </div>

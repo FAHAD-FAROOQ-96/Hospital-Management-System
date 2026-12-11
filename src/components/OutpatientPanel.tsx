@@ -10,9 +10,10 @@ type Collection = { method: string; amountMinor: number; count: number; refunded
 type Invoice = { id: number; payerClaim?: { status: string; approvedMinor: number; payments: { amountMinor: number }[] } | null; totalMinor: number; payments: Payment[]; lines: { id: number; description: string; amountMinor: number; credits: { amountMinor: number }[] }[] };
 type Charge = { sourceKey: string; description: string; amountMinor: number | null };
 type Billing = { patientName: string; available: Charge[]; invoices: Invoice[] };
-type Movement = { id: number; kind: string; quantityDelta: number; returnOfId: number | null; balanceAfter: number };
+type Movement = { id: number; kind: string; quantityDelta: number; returnOfId: number | null; balanceAfter: number;
+  batchAllocations: { batchId: number; quantityDelta: number; bucket: string; batch: { lot: string; expiresOn: string } }[] };
 type Medicine = { id: number; medicineName: string; strength: string; stock: number; unitPriceMinor: number | null };
-type Pharmacy = { firstName: string; lastName: string; prescription: { medicines: { id: number; quantity: number; dosage: string; frequency: string; duration: string; instructions: string | null; medicine: Medicine; movements: Movement[] }[] } | null };
+type Pharmacy = { firstName: string; lastName: string; prescription: { medicines: { id: number; quantity: number; dosage: string; frequency: string; duration: string; instructions: string | null; medicine: Medicine & { available: number }; movements: Movement[] }[] } | null };
 
 const input = 'rounded border bg-white px-2 py-1 text-gray-900';
 const button = 'rounded bg-blue-700 px-3 py-1.5 text-white disabled:opacity-50';
@@ -148,22 +149,25 @@ export default function OutpatientPanel({ mode, initialId, canPrice, inpatient =
         const remaining = item.quantity + item.movements.reduce((total, movement) => total + movement.quantityDelta, 0);
         return <section key={item.id} className="space-y-2 rounded border bg-white p-4"><h3 className="font-semibold">{item.medicine.medicineName} · {item.medicine.strength}</h3>
           <p>{item.dosage} · {item.frequency} · {item.duration}{item.instructions && ` · ${item.instructions}`}</p>
-          <p>{remaining} remaining · {item.medicine.stock} in stock · {item.medicine.unitPriceMinor === null ? 'Unit price unavailable' : `${formatPkr(item.medicine.unitPriceMinor)} per unit`}</p>
-          {remaining > 0 && item.medicine.stock > 0 && item.medicine.unitPriceMinor !== null && <form className="flex items-end gap-2" onSubmit={event => submit(event, form => ({ action: 'dispense', lineId: item.id, quantity: Number(form.get('quantity')) }), 'Medicine dispensed.')}>
-            <label>Quantity<input required className={`${input} block w-24`} type="number" step="1" min="1" max={Math.min(remaining, item.medicine.stock)} name="quantity" /></label><button className={button} disabled={busy}>Dispense</button>
+          <p>{remaining} remaining · {item.medicine.available} verified units available · {item.medicine.unitPriceMinor === null ? 'Unit price unavailable' : `${formatPkr(item.medicine.unitPriceMinor)} per unit`}</p>
+          <Link className="text-blue-700 underline" href={`/pharmacy/batches?medicineId=${item.medicine.id}`}>View medicine batches</Link>
+          {remaining > 0 && item.medicine.available > 0 && item.medicine.unitPriceMinor !== null && <form className="flex items-end gap-2" onSubmit={event => submit(event, form => ({ action: 'dispense', lineId: item.id, quantity: Number(form.get('quantity')) }), 'Medicine dispensed.')}>
+            <label>Quantity<input required className={`${input} block w-24`} type="number" step="1" min="1" max={Math.min(remaining, item.medicine.available)} name="quantity" /></label><button className={button} disabled={busy}>Dispense</button>
           </form>}
           {item.movements.filter(movement => movement.kind === 'DISPENSE').map(movement => {
             const available = -movement.quantityDelta - item.movements.filter(row => row.returnOfId === movement.id).reduce((total, row) => total + row.quantityDelta, 0);
-            return available > 0 && <form key={movement.id} className="flex flex-wrap items-end gap-2" onSubmit={event => submit(event, form => ({ action: 'return', movementId: movement.id, quantity: Number(form.get('quantity')), reason: form.get('reason') }), 'Stock returned. Invoiced returns appear as credits in Billing.')}>
+            return <div key={movement.id}><p>Dispense #{movement.id}{movement.batchAllocations.map(row => ` · Lot ${row.batch.lot} · ${-row.quantityDelta} units · Expiry ${row.batch.expiresOn}`)}</p>{available > 0 && <form className="flex flex-wrap items-end gap-2" onSubmit={event => submit(event, form => ({ action: 'return', movementId: movement.id, batchId: Number(form.get('batchId')) || undefined, quantity: Number(form.get('quantity')), reason: form.get('reason') }), 'Stock returned. Invoiced returns appear as credits in Billing.')}>
               <label>Return from dispense #{movement.id}<input required className={`${input} block w-24`} type="number" step="1" min="1" max={available} name="quantity" /></label>
+              {!!movement.batchAllocations.length && <label>Returned lot<select className={`${input} block`} name="batchId">{movement.batchAllocations.map(row => <option key={row.batchId} value={row.batchId}>{row.batch.lot}</option>)}</select></label>}
               <label>Return reason<input required className={`${input} block`} name="reason" maxLength={1000} /></label><button className={button} disabled={busy}>Return stock</button>
-            </form>;
+            </form>}</div>;
           })}
         </section>;
       })}
     </>}
     {mode === 'pharmacy' && <section className="space-y-3 rounded border bg-white p-4">
       <h2 className="font-semibold">Medicine stock</h2>
+      <Link className="text-blue-700 underline" href="/pharmacy/batches">Batches and expiry</Link>
       <form className="flex gap-2" onSubmit={event => { event.preventDefault(); const q = String(new FormData(event.currentTarget).get('q')); void run(async () => setMedicines(await json<Medicine[]>(`${path}?q=${encodeURIComponent(q)}`))); }}>
         <input className={input} name="q" aria-label="Medicine name" placeholder="Medicine name" /><button className={button} disabled={busy}>Search stock</button>
       </form>
@@ -173,7 +177,7 @@ export default function OutpatientPanel({ mode, initialId, canPrice, inpatient =
           await json(path, { medicineId: item.id, unitPriceMinor }, 'PUT'); setMedicines(rows => rows?.map(row => row.id === item.id ? { ...row, unitPriceMinor } : row) ?? null); if (id) await load(id); setMessage('Unit price saved.');
         }); }}><label>Unit price (PKR) <input required className={`${input} w-24`} name="price" type="number" min="0" step="0.01" defaultValue={item.unitPriceMinor === null ? '' : item.unitPriceMinor / 100} /></label><button className={button} disabled={busy}>Save price</button></form>}
       </div>)}
-      {ledger && <div className="border-t pt-2"><h3 className="font-semibold">{ledger.name} stock history</h3>{ledger.rows.map(row => <p key={row.id}>#{row.id} · {row.kind} · {row.quantityDelta} units · {row.balanceAfter} remaining</p>)}</div>}
+      {ledger && <div className="border-t pt-2"><h3 className="font-semibold">{ledger.name} stock history</h3>{ledger.rows.map(row => <p key={row.id}>#{row.id} · {row.kind} · {row.quantityDelta} units · {row.balanceAfter} remaining{row.batchAllocations.map(item => ` · ${item.batch.lot} ${item.quantityDelta} ${item.bucket}`)}</p>)}</div>}
     </section>}
   </main>;
 }

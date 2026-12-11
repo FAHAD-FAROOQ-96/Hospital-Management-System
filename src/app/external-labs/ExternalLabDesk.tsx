@@ -6,7 +6,7 @@ import { Choice, Field, Narrative, WorkflowForm, WorkflowStatus, field, integer 
 
 type Partner = { id: number; name: string; contact: string | null; active: boolean };
 type Request = { id: number; testName: string; status: string; patient: { firstName: string; lastName: string | null } };
-type Referral = { labTestRequestId: number; partnerName: string; reference: string; status: string; request: Request; note: string | null;
+type Referral = { labTestRequestId: number; partnerName: string; reference: string; status: string; request: Request & { specimen: { identifier: string } | null }; note: string | null;
   sentAt: string | null; receivedAt: string | null; reportReference: string | null; resultText: string | null;
   events: { id: number; action: string; actorName: string; createdAt: string }[] };
 const requestLabel = (request: Request) => `#${request.id} · ${request.testName} · ${request.patient.firstName} ${request.patient.lastName ?? ''}`;
@@ -36,9 +36,12 @@ export default function ExternalLabDesk({ requestId, manager }: { requestId?: st
       <p>{order.partnerName} · Referral {order.reference}{order.sentAt && ` · Dispatched ${dateTime(order.sentAt)}`}{order.receivedAt && ` · Received ${dateTime(order.receivedAt)}`}</p>
       {order.note && <p>{order.note}</p>}
       {order.status === 'REFERRED' && <div className="flex flex-wrap gap-2">
-        <WorkflowForm title="Record dispatch" busy={busy} onSubmit={() => run({ action: 'dispatch', id: order.labTestRequestId }, 'Dispatch recorded.')} />
+        <WorkflowForm title="Record dispatch" busy={busy} onSubmit={form => run({ action: 'dispatch', id: order.labTestRequestId, identifier: field(form, 'specimen') || undefined }, 'Dispatch recorded.')}>
+          <Field name="specimen" title="Existing specimen label" value={order.request.specimen?.identifier} optional />
+        </WorkflowForm>
         <WorkflowForm title="Cancel referral" busy={busy} onSubmit={() => run({ action: 'cancel', id: order.labTestRequestId }, 'Referral cancelled. Request returned to internal processing.')} />
       </div>}
+      {order.request.specimen && <p>Specimen ID {order.request.specimen.identifier}</p>}
       {['SENT', 'RECEIVED'].includes(order.status) && <WorkflowForm key={order.status} title={order.status === 'SENT' ? 'Record partner result' : 'Save report corrections'} busy={busy} onSubmit={form => run({ action: 'receive', id: order.labTestRequestId, reportReference: field(form, 'reference'), resultText: field(form, 'result') }, 'Partner result recorded.')}>
         <Field name="reference" title="Partner report reference" value={order.reportReference ?? undefined} /><Narrative name="result" title="Report transcription" value={order.resultText} />
       </WorkflowForm>}

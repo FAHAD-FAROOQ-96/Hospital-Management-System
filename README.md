@@ -10,9 +10,9 @@ A single-hospital management application for reception, clinicians, laboratory s
 | --- | --- |
 | Reception | Patient registry and search, repeat visits, doctor availability, booking conflict checks, rescheduling, cancellation, and check-in |
 | Clinical care | Doctor schedules, patient history, outpatient vitals and corrections, longitudinal allergies, signed encounter notes and amendments, prescriptions, referrals, and lab orders |
-| Laboratory | Sample collection, internal processing, external lab referrals, partner report transcription, result release, and historical reports |
+| Laboratory | Unique specimen IDs, internal processing, external referrals, result release, versioned report corrections, and critical-result acknowledgement |
 | Radiology | Outpatient and inpatient imaging orders, scheduling, accession tracking, study viewer links, radiologist sign-off, and released reports |
-| Pharmacy | Partial dispensing, stock movements, medicine prices, and returns before invoicing |
+| Pharmacy | Batch and expiry tracking, earliest-expiry-first dispensing, stock movements, quarantine, disposal, and returns |
 | Billing | Itemized outpatient and inpatient invoices, insurance and corporate coverage, payer claims and remittances, partial payments, credited stock returns, refunds, printable receipts, and net collections |
 | Emergency and inpatient | Triage, admissions, ward and bed board, transfers, nursing observations and handovers, medication orders and administration charting, and printable discharge summaries |
 | Hospital operations | Suppliers, purchase orders, partial deliveries, staff rosters, incident review, and management reports |
@@ -85,3 +85,9 @@ Staff handle study storage, specimen shipment, partner communications, payer sub
 - Reception checks in the patient through the existing appointment workflow. Nurses open the **Outpatient vitals queue** to record measurements. Corrections keep the original measurements, the replacement, the reason, and the staff member who recorded each entry.
 - The assigned doctor opens **Clinical record** from the appointment to review vitals and update patient allergies. Allergy entries carry forward to repeat visits. Marking an allergy inactive requires a reason and keeps the original entry.
 - The doctor saves and signs the four-section encounter note. The signature identifies the signed draft version, signing clinician, and time. Once signed, the note is locked. A correction or addendum is appended as a separately signed amendment. Doctors can sign or amend notes after marking the visit complete.
+
+## Lab safeguards and batch stock
+
+- Collect or dispatch a specimen using its existing unique label or let HMS generate a specimen ID. Lab staff can publish a correction from a released report. The current version appears in the clinician and patient views. The staff report keeps earlier versions and correction reasons. Lab staff flag critical results in HMS after following their communication procedure. The ordering doctor acknowledges them from the **Outstanding critical results** queue.
+- Open **Batches and expiry** in Pharmacy to receive stock, verify existing stock against its packaging, inspect lot balances, and record disposal. Purchase receipts can include a lot and expiry for each received line. Legacy quantities and receipts without verified lot details remain in unverified stock. Both outpatient dispensing and inpatient administration use verified, unexpired lots in earliest-expiry order.
+- Select the original lot when returning a tracked dispense. Returns go into quarantine and any invoice credit uses the original price. Quarantined and expired units stay part of physical stock until disposal.

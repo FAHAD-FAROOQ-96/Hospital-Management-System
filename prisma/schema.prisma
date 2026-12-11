@@ -300,6 +300,7 @@ model Medicine {
   movements     StockMovement[]
   purchaseLines PurchaseLine[]
   inpatientDoses InpatientDose[]
+  batches        MedicineBatch[]
 
   @@index([status])
   @@index([deletedAt])
@@ -434,6 +435,9 @@ model LabTestRequest {
   releasedById       String?
   releasedReport     String?
   referral           ExternalLabOrder?
+  specimen           LabSpecimen?
+  reportRevisions    LabReportRevision[]
+  criticalAlerts     LabCriticalAlert[]
 
   @@index([prescriptionId])
   @@index([patientId])
@@ -446,6 +450,53 @@ model LabTestRequest {
 // -----------------------------------------------------------------------
 // Better Auth required models
 // -----------------------------------------------------------------------
+
+model LabSpecimen {
+  requestId   Int @id
+  identifier  String @unique
+  recordedAt  DateTime @default(now())
+  actorId     String
+  request     LabTestRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+}
+
+model LabReportRevision {
+  id          Int @id @default(autoincrement())
+  requestId   Int
+  version     Int
+  snapshot    String
+  reason      String
+  authorId    String
+  authorName  String
+  publishedAt DateTime @default(now())
+  requestKey  String @unique
+  request     LabTestRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, version])
+}
+
+model LabCriticalAlert {
+  id          Int @id @default(autoincrement())
+  requestId   Int
+  version     Int
+  message     String
+  authorId    String
+  authorName  String
+  flaggedAt   DateTime @default(now())
+  request     LabTestRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  acknowledgement LabCriticalAcknowledgement?
+
+  @@unique([requestId, version])
+  @@index([flaggedAt])
+}
+
+model LabCriticalAcknowledgement {
+  alertId    Int @id
+  actorId    String
+  actorName  String
+  note       String
+  acknowledgedAt DateTime @default(now())
+  alert      LabCriticalAlert @relation(fields: [alertId], references: [id], onDelete: Restrict)
+}
 
 model User {
   id            String   @id
@@ -630,9 +681,38 @@ model StockMovement {
   purchaseReceipt        PurchaseReceiptLine?
   inpatientDose          InpatientDose?
   invoiceCredit          InvoiceCredit?
+  batchAllocations       StockBatchAllocation[]
 
   @@index([medicineId, id])
   @@index([prescriptionMedicineId])
+}
+
+model MedicineBatch {
+  id           Int @id @default(autoincrement())
+  medicineId   Int
+  lot          String
+  expiresOn    String
+  onHand       Int @default(0)
+  quarantined  Int @default(0)
+  medicine     Medicine @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  allocations  StockBatchAllocation[]
+
+  @@unique([medicineId, lot])
+  @@index([medicineId, expiresOn, id])
+}
+
+model StockBatchAllocation {
+  id             Int @id @default(autoincrement())
+  movementId     Int
+  batchId        Int
+  quantityDelta  Int
+  bucket         String
+  reason         String?
+  movement       StockMovement @relation(fields: [movementId], references: [id], onDelete: Restrict)
+  batch          MedicineBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@unique([movementId, batchId])
+  @@index([batchId])
 }
 
 model Invoice {
