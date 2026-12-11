@@ -55,19 +55,24 @@ export async function GET(request: Request, { params }: Params) {
   }
   const dateStart = new Date(`${bounds.from}T00:00:00Z`);
   const dateEnd = new Date(Date.parse(`${bounds.to}T00:00:00Z`) + day);
-  const [appointments, lab, dispensed, invoices, payments, beds, occupied, emergency, admissions, discharges, incidentCounts, receipts] = await Promise.all([
-    prisma.appointment.groupBy({ by: ['status'], where: { OR: [{ appointmentDate: { gte: dateStart, lt: dateEnd } }, { appointmentDate: null, createdAt: range }] }, _count: true }),
+  const [appointments, lab, dispensed, invoices, payments, beds, occupied, emergency, admissions, discharges, incidentCounts, receipts, credits, refunds] = await prisma.$transaction([
+    prisma.appointment.groupBy({ by: ['status'], orderBy: { status: 'asc' }, where: { OR: [{ appointmentDate: { gte: dateStart, lt: dateEnd } }, { appointmentDate: null, createdAt: range }] }, _count: true }),
     prisma.labTestRequest.count({ where: { status: 'COMPLETED', completedAt: range } }),
-    prisma.stockMovement.groupBy({ by: ['kind'], where: { kind: { in: ['DISPENSE', 'RETURN'] }, createdAt: range }, _sum: { quantityDelta: true } }),
+    prisma.stockMovement.groupBy({ by: ['kind'], orderBy: { kind: 'asc' }, where: { kind: { in: ['DISPENSE', 'RETURN', 'INPATIENT_ADMINISTRATION'] }, createdAt: range }, _sum: { quantityDelta: true } }),
     prisma.invoice.aggregate({ where: { createdAt: range }, _sum: { totalMinor: true }, _count: true }),
-    prisma.invoicePayment.groupBy({ by: ['method'], where: { createdAt: range }, _sum: { amountMinor: true }, _count: true }),
+    prisma.invoicePayment.groupBy({ by: ['method'], orderBy: { method: 'asc' }, where: { createdAt: range }, _sum: { amountMinor: true }, _count: true }),
     prisma.careBed.count({ where: { enabled: true } }), prisma.careOccupancy.count(),
     prisma.careStay.count({ where: { source: 'EMERGENCY', arrivedAt: range } }),
     prisma.careStay.count({ where: { admittedAt: range } }), prisma.careStay.count({ where: { status: { in: ['DISCHARGED', 'REFERRED'] }, endedAt: range } }),
-    prisma.incident.groupBy({ by: ['status'], where: { createdAt: range }, _count: true }),
+    prisma.incident.groupBy({ by: ['status'], orderBy: { status: 'asc' }, where: { createdAt: range }, _count: true }),
     prisma.purchaseReceiptLine.findMany({ where: { receipt: { createdAt: range } }, select: { quantity: true, line: { select: { unitCostMinor: true } } } }),
+    prisma.invoiceCredit.aggregate({ where: { createdAt: range }, _sum: { amountMinor: true } }),
+    prisma.invoiceRefund.findMany({ where: { createdAt: range }, select: { amountMinor: true, payment: { select: { method: true } } } }),
   ]);
+  const refundedByMethod = [...new Set(refunds.map(row => row.payment.method))].map(method => ({ method,
+    amountMinor: refunds.filter(row => row.payment.method === method).reduce((sum, row) => sum + row.amountMinor, 0) }));
   return NextResponse.json({ appointments, lab, dispensed, invoices, payments, beds, occupied, emergency, admissions, discharges, incidentCounts,
+    creditMinor: credits._sum.amountMinor ?? 0, refundedByMethod,
     procurementMinor: receipts.reduce((sum, row) => sum + row.quantity * row.line.unitCostMinor, 0) });
 }
 

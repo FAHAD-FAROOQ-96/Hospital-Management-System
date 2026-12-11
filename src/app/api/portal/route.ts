@@ -5,6 +5,8 @@ import prisma from '@/lib/dbConnect';
 import { authorizeRoleApi } from '@/lib/server-auth';
 import { managers, positiveId } from '@/lib/hospital-operations';
 import { OutpatientError, outpatientErrorResponse } from '@/lib/outpatient-errors';
+import { patientInvoiceScope } from '@/lib/billing';
+import { invoiceTotals } from '@/lib/billing-balances';
 
 const allowed = ['PATIENT', 'user'] as const;
 const privateResponse = { headers: { 'Cache-Control': 'private, no-store' } };
@@ -32,11 +34,11 @@ export async function GET() {
     } },
   } });
   if (!linked) return NextResponse.json({ patient: null }, privateResponse);
-  const invoices = await prisma.invoice.findMany({ where: { appointment: { patientId: linked.patient.id, patient: { portalLink: { userId: user.id, enabled: true } } } }, take: 50, orderBy: { id: 'desc' }, select: {
-    id: true, totalMinor: true, payments: { select: { id: true, amountMinor: true } },
+  const invoices = await prisma.invoice.findMany({ where: patientInvoiceScope(user.id), take: 50, orderBy: { id: 'desc' }, select: {
+    id: true, totalMinor: true, careStayId: true, lines: { select: { credits: { select: { amountMinor: true } } } }, payments: { select: { id: true, amountMinor: true, refunds: { select: { id: true, amountMinor: true } } } },
   } });
   const { labTestRequests, careStays, ...patient } = linked.patient;
-  return NextResponse.json({ patient, invoices, labs: labTestRequests.map(lab => {
+  return NextResponse.json({ patient, invoices: invoices.map(({ lines, ...invoice }) => ({ ...invoice, totals: invoiceTotals({ ...invoice, lines }) })), labs: labTestRequests.map(lab => {
     const snapshot = lab.releasedReport ? JSON.parse(lab.releasedReport) as { name: string; rows: unknown[] } : null;
     const rows = snapshot?.rows ?? (lab.results.length ? lab.results.map(row => ({ parameterName: row.parameter.name, unit: row.parameter.unit, referenceRange: row.parameter.referenceRange, value: row.value })) :
       lab.result?.parameters.map(row => ({ parameterName: row.parameterName, unit: row.unit, referenceRange: row.referenceRange, value: String(row.resultValue) })) ?? []);

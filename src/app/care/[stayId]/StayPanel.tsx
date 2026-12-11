@@ -80,6 +80,10 @@ export default function StayPanel({ id, role }: { id: number; role: string }) {
         <p>Attending doctor {stay.doctor?.name ?? 'unassigned'} · {stay.occupancy ? `${stay.occupancy.bed.ward.name} · ${stay.occupancy.bed.label}` : 'No bed assigned'}</p>{stay.arrivalReason && <p>{stay.arrivalReason}</p>}
         {stay.endedAt && <p>Closed {careTime(stay.endedAt)}</p>}
         {role !== 'RECEPTIONIST' && ['DISCHARGED', 'REFERRED'].includes(stay.status) && <Link className="text-blue-700 underline" href={`/care/${id}/discharge`}>View discharge summary</Link>}
+        {stay.admittedAt && <nav className="flex gap-3 text-blue-700 underline">
+          {role !== 'RECEPTIONIST' && <Link href={`/care/${id}/medications`}>Medication chart</Link>}
+          {ops && <Link href={`/billing?stayId=${id}`}>Inpatient billing</Link>}
+        </nav>}
       </header>
       {canAct && <section className={panel}><h2 className="font-semibold">Care actions</h2><div className="flex flex-wrap gap-2">{allowed.filter(([, enabled]) => enabled).map(([value]) => <button type="button" disabled={busy} aria-pressed={action === value} className={`rounded border px-3 py-1.5 text-sm ${action === value ? 'bg-blue-700 text-white' : ''}`} key={value} onClick={() => { setAction(value); setError(''); }}>{labels[value]}</button>)}</div>
         {action && allowed.some(([value, enabled]) => value === action && enabled) && <form key={action} onSubmit={submit} className="space-y-3 border-t pt-3">

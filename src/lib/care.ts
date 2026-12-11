@@ -137,6 +137,9 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
         break;
       case 'discharge':
         requireStatus('IN_TREATMENT', 'ADMITTED');
+        if (await tx.inpatientDose.findFirst({ where: { stayId: id, status: 'ORDERED' }, select: { id: true } })) {
+          throw new OutpatientError('Resolve all outstanding medication doses before discharge.');
+        }
         data.status = input.disposition;
         data.endedAt = new Date();
         details = { from, disposition: input.disposition, instructions: input.instructions };

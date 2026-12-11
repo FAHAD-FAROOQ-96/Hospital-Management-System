@@ -70,24 +70,29 @@ export function Incidents({ manage }: { manage: boolean }) {
 
 type ManagerReport = { appointments: { status: string; _count: number }[]; incidentCounts: { status: string; _count: number }[]; lab: number;
   invoices: { _count: number; _sum: { totalMinor: number | null } }; payments: { method: string; _count: number; _sum: { amountMinor: number | null } }[];
-  dispensed: { kind: string; _sum: { quantityDelta: number | null } }[]; beds: number; occupied: number; emergency: number; admissions: number; discharges: number; procurementMinor: number };
+  dispensed: { kind: string; _sum: { quantityDelta: number | null } }[]; beds: number; occupied: number; emergency: number; admissions: number; discharges: number; procurementMinor: number;
+  creditMinor: number; refundedByMethod: { method: string; amountMinor: number }[] };
 
 export function Reports() {
   const today = hospitalDate(); const [range, setRange] = useState({ from: today, to: today });
   const { data, error } = useWorkspace<ManagerReport>('/api/operations/reports', `?${new URLSearchParams(range)}`);
   const collected = data?.payments.reduce((sum, line) => sum + (line._sum.amountMinor ?? 0), 0) ?? 0;
+  const refunded = data?.refundedByMethod.reduce((sum, line) => sum + line.amountMinor, 0) ?? 0;
   const cards = data ? [
     ['Appointments', data.appointments.reduce((sum, row) => sum + row._count, 0)], ['Released laboratory reports', data.lab],
     ['Medicine units dispensed', Math.abs(data.dispensed.find(row => row.kind === 'DISPENSE')?._sum.quantityDelta ?? 0)],
     ['Medicine units returned', data.dispensed.find(row => row.kind === 'RETURN')?._sum.quantityDelta ?? 0], ['Emergency arrivals', data.emergency],
+    ['Inpatient inventory units administered', Math.abs(data.dispensed.find(row => row.kind === 'INPATIENT_ADMINISTRATION')?._sum.quantityDelta ?? 0)],
     ['Admissions', data.admissions], ['Discharges and referrals', data.discharges], ['Beds occupied now', `${data.occupied} / ${data.beds}`],
-    ['Issued invoices', `${data.invoices._count} · ${formatPkr(data.invoices._sum.totalMinor ?? 0)}`], ['Posted collections', formatPkr(collected)], ['Received procurement value', formatPkr(data.procurementMinor)],
+    ['Issued invoices', `${data.invoices._count} · ${formatPkr(data.invoices._sum.totalMinor ?? 0)}`], ['Net posted collections', formatPkr(collected - refunded)],
+    ['Posted refunds', formatPkr(refunded)], ['Issued invoice credits', formatPkr(data.creditMinor)], ['Received procurement value', formatPkr(data.procurementMinor)],
   ] : [];
   return <><Feedback error={error} /><DateFilter {...range} onFilter={(from, to) => setRange({ from, to })} />
     {data && <><div className="grid gap-3 sm:grid-cols-3">{cards.map(([title, value]) => <div key={title} className={panel}><h2>{title}</h2><p className="text-xl font-semibold">{value}</p></div>)}</div>
       <div className="grid gap-3 sm:grid-cols-3">
         <section className={panel}><h2 className="font-semibold">Appointments by status</h2>{data.appointments.map(row => <p key={row.status}>{label(row.status)} · {row._count}</p>)}</section>
         <section className={panel}><h2 className="font-semibold">Collections by method</h2>{data.payments.map(row => <p key={row.method}>{label(row.method)} · {formatPkr(row._sum.amountMinor ?? 0)} · {row._count} payments</p>)}</section>
+        <section className={panel}><h2 className="font-semibold">Refunds by method</h2>{data.refundedByMethod.map(row => <p key={row.method}>{label(row.method)} · {formatPkr(row.amountMinor)}</p>)}</section>
         <section className={panel}><h2 className="font-semibold">Reported incidents by current status</h2>{data.incidentCounts.map(row => <p key={row.status}>{label(row.status)} · {row._count}</p>)}</section>
       </div>
     </>}

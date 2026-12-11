@@ -1,0 +1,18 @@
+export type LedgerInvoice = {
+  totalMinor: number;
+  lines: { credits: { amountMinor: number }[] }[];
+  payments: { amountMinor: number; refunds: { amountMinor: number }[] }[];
+};
+
+export function paymentRemaining(payment: LedgerInvoice['payments'][number]) {
+  return payment.amountMinor - payment.refunds.reduce((total, refund) => total + refund.amountMinor, 0);
+}
+
+export function invoiceTotals(invoice: LedgerInvoice) {
+  const creditMinor = invoice.lines.reduce((total, line) => total + line.credits.reduce((sum, credit) => sum + credit.amountMinor, 0), 0);
+  const postedMinor = invoice.payments.reduce((total, payment) => total + payment.amountMinor, 0);
+  const paidMinor = invoice.payments.reduce((total, payment) => total + paymentRemaining(payment), 0);
+  const netMinor = invoice.totalMinor - creditMinor;
+  return { creditMinor, postedMinor, refundedMinor: postedMinor - paidMinor, paidMinor, netMinor,
+    balanceMinor: Math.max(netMinor - paidMinor, 0), refundableMinor: Math.max(paidMinor - netMinor, 0) };
+}

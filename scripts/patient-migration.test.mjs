@@ -10,6 +10,7 @@ const scheduling = '20261210000300_patient_registry_and_scheduling';
 const outpatient = '20261211000100_outpatient_orders_and_billing';
 const inpatient = '20261211000200_emergency_and_inpatient';
 const operations = '20261211000300_hospital_operations_and_portal';
+const financialAdjustments = '20261211000400_inpatient_medication_and_refunds';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -139,5 +140,26 @@ test('operations migration preserves existing records and enforces one portal ac
   assert.equal(db.prepare('SELECT count(*) AS count FROM PatientPortalLink').get().count, 0);
   db.exec("INSERT INTO PatientPortalLink (patientId, userId) VALUES (1, 'patient')");
   assert.throws(() => db.exec("INSERT INTO PatientPortalLink (patientId, userId) VALUES (2, 'patient')"), /UNIQUE constraint failed/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('inpatient billing migration preserves outpatient invoices, lines, and posted payments', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, operations);
+  const visit = addVisit(db, '00000000601', null);
+  db.prepare("INSERT INTO Invoice (id, appointmentId, patientName, actorId, totalMinor) VALUES (7, ?, 'Synthetic', 'cashier', 2000)").run(visit);
+  db.exec(`
+    INSERT INTO InvoiceLine (id, invoiceId, sourceKey, description, amountMinor) VALUES (8, 7, 'synthetic:8', 'Visit charge', 2000);
+    INSERT INTO InvoicePayment (id, invoiceId, amountMinor, method, actorId, requestKey) VALUES (9, 7, 1200, 'CASH', 'cashier', 'payment-9');
+  `);
+  const before = ['Invoice', 'InvoiceLine', 'InvoicePayment'].map(table => db.prepare(`SELECT * FROM ${table}`).get());
+  applyThrough(db, financialAdjustments, financialAdjustments);
+  const { careStayId, ...invoice } = db.prepare('SELECT * FROM Invoice').get();
+  assert.equal(careStayId, null);
+  assert.deepEqual(invoice, { ...before[0] });
+  assert.deepEqual(db.prepare('SELECT * FROM InvoiceLine').get(), before[1]);
+  assert.deepEqual(db.prepare('SELECT * FROM InvoicePayment').get(), before[2]);
+  assert.throws(() => db.exec("INSERT INTO Invoice (patientName, actorId, totalMinor) VALUES ('Synthetic', 'cashier', 0)"), /CHECK constraint failed/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

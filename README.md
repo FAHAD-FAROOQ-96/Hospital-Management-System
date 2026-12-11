@@ -12,8 +12,8 @@ A single-hospital management application for reception, clinicians, laboratory s
 | Clinical care | Doctor schedules, patient history, prescriptions, referrals, and lab orders |
 | Laboratory | Sample collection, processing, drafts, result release, and historical reports |
 | Pharmacy | Partial dispensing, stock movements, medicine prices, and returns before invoicing |
-| Billing | Itemized outpatient invoices, partial payments, printable receipts, and daily posted collections |
-| Emergency and inpatient | Triage, admissions, ward and bed board, transfers, nursing observations, handovers, and printable discharge summaries |
+| Billing | Itemized outpatient and inpatient invoices, partial payments, post-invoice stock returns with credits, refunds, printable receipts, and net collections |
+| Emergency and inpatient | Triage, admissions, ward and bed board, transfers, nursing observations and handovers, medication orders and administration charting, and printable discharge summaries |
 | Hospital operations | Suppliers, purchase orders, partial deliveries, staff rosters, incident review, and management reports |
 | Patient portal | One-time enrollment with staff identity verification, followed by access to the linked patient's own records |
 
@@ -65,6 +65,8 @@ The regression tests use in-memory SQLite databases and synthetic records. The r
 | [prisma](prisma) | Database schema and migrations |
 | [scripts](scripts) | Administrator bootstrap and migration regression tests |
 
-## Current scope
+## Inpatient medication and billing
 
-The current implementation covers the workflows above. Inpatient medication administration, inpatient charging, refunds, and returns after invoicing remain future work.
+Open **Medication chart** from an inpatient episode. The assigned doctor orders each scheduled dose and specifies both the clinical dose and the inventory units. Nurses chart doses as given or omitted. The stock ledger records inventory use when a dose is given. Resolve open medication orders before discharging the patient.
+
+Open **Inpatient billing** from the same episode. Staff can invoice charted medication and approved ward or service charges. An administrator records the ward or service charge explicitly. Pharmacy can return verified stock after invoicing, which credits the original invoice at its original unit price. An administrator can record a refund against the original payment and print a refund receipt. The refund entry records a completed cash or external transaction. Staff process external tender reversals through their payment provider.

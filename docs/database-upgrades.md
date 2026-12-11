@@ -26,3 +26,5 @@ pnpm test
 The patient-link migration keeps existing links, restores missing links from prescriptions or consistent legacy orders, and creates patient records for the remaining visits. Existing phone numbers remain available for search.
 
 The registry migration backfills demographics from the latest booking. The outpatient migration opens the medicine stock ledger at each recorded balance. New financial records, bed inventory, staff shifts, and patient portal links begin empty so staff can configure them from verified records.
+
+The inpatient billing migration retains existing invoice numbers, invoice lines, and payments. It adds inpatient invoice links, medication charting, invoice credits, and refund records.

@@ -204,6 +204,7 @@ model Medicine {
   prescriptions PrescriptionMedicine[]
   movements     StockMovement[]
   purchaseLines PurchaseLine[]
+  inpatientDoses InpatientDose[]
 
   @@index([status])
   @@index([deletedAt])
@@ -531,6 +532,8 @@ model StockMovement {
   returnOf               StockMovement? @relation("DispenseReturns", fields: [returnOfId], references: [id], onDelete: Restrict)
   returns                StockMovement[] @relation("DispenseReturns")
   purchaseReceipt        PurchaseReceiptLine?
+  inpatientDose          InpatientDose?
+  invoiceCredit          InvoiceCredit?
 
   @@index([medicineId, id])
   @@index([prescriptionMedicineId])
@@ -538,16 +541,19 @@ model StockMovement {
 
 model Invoice {
   id              Int @id @default(autoincrement())
-  appointmentId   Int
+  appointmentId   Int?
+  careStayId      Int?
   patientName     String
   actorId         String
   totalMinor      Int
   createdAt       DateTime @default(now())
-  appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  appointment     Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  careStay        CareStay? @relation(fields: [careStayId], references: [id], onDelete: Restrict)
   lines           InvoiceLine[]
   payments        InvoicePayment[]
 
   @@index([appointmentId])
+  @@index([careStayId])
 }
 
 model InvoiceLine {
@@ -557,6 +563,7 @@ model InvoiceLine {
   description String
   amountMinor Int
   invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  credits     InvoiceCredit[]
 
   @@index([invoiceId])
 }
@@ -571,8 +578,40 @@ model InvoicePayment {
   requestKey  String @unique
   createdAt   DateTime @default(now())
   invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  refunds     InvoiceRefund[]
 
   @@index([invoiceId])
+}
+
+model InvoiceCredit {
+  id             Int           @id @default(autoincrement())
+  invoiceLineId  Int
+  stockMovementId Int          @unique
+  amountMinor    Int
+  reason         String
+  actorId        String
+  createdAt      DateTime      @default(now())
+  invoiceLine    InvoiceLine   @relation(fields: [invoiceLineId], references: [id], onDelete: Restrict)
+  stockMovement  StockMovement @relation(fields: [stockMovementId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceLineId])
+  @@index([createdAt])
+}
+
+model InvoiceRefund {
+  id          Int            @id @default(autoincrement())
+  paymentId   Int
+  amountMinor Int
+  kind        String
+  reason      String
+  reference   String?
+  actorId     String
+  requestKey  String         @unique
+  createdAt   DateTime       @default(now())
+  payment     InvoicePayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([createdAt])
 }
 
 model TestParameter {
@@ -656,10 +695,53 @@ model CareStay {
   doctor             Doctor?        @relation(fields: [doctorId], references: [id], onDelete: Restrict)
   occupancy          CareOccupancy?
   events             CareEvent[]
+  doses              InpatientDose[]
+  charges            InpatientCharge[]
+  invoices           Invoice[]
 
   @@index([patientId, arrivedAt])
   @@index([doctorId, status])
   @@index([source, status])
+}
+
+model InpatientDose {
+  id               Int            @id @default(autoincrement())
+  stayId           Int
+  medicineId       Int
+  medicineName     String
+  dose             String
+  route            String
+  notes            String?
+  stockUnits       Int
+  dueAt            DateTime
+  status           String         @default("ORDERED")
+  orderedById      String
+  orderedByName    String
+  orderedAt        DateTime       @default(now())
+  chartedAt        DateTime?
+  administeredAt   DateTime?
+  chartedById      String?
+  chartedByName    String?
+  chartNote        String?
+  movementId       Int?           @unique
+  stay             CareStay       @relation(fields: [stayId], references: [id], onDelete: Restrict)
+  medicine         Medicine       @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  movement         StockMovement? @relation(fields: [movementId], references: [id], onDelete: Restrict)
+
+  @@index([stayId, dueAt])
+}
+
+model InpatientCharge {
+  id          Int       @id @default(autoincrement())
+  stayId      Int
+  description String
+  amountMinor Int
+  actorId     String
+  requestKey  String    @unique
+  createdAt   DateTime  @default(now())
+  stay        CareStay  @relation(fields: [stayId], references: [id], onDelete: Restrict)
+
+  @@index([stayId])
 }
 
 model CareOccupancy {

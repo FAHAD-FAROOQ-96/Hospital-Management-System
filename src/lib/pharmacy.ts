@@ -7,7 +7,7 @@ export const pharmacyRoles = ['ADMIN', 'SUPER_ADMIN', 'PHARMACIST'] as const;
 const movement = z.object({ quantity: z.number().int().positive().max(100000), requestKey: z.uuid() });
 export const pharmacyAction = z.discriminatedUnion('action', [
   movement.extend({ action: z.literal('dispense'), lineId: z.number().int().positive() }),
-  movement.extend({ action: z.literal('return'), movementId: z.number().int().positive() }),
+  movement.extend({ action: z.literal('return'), movementId: z.number().int().positive(), reason: z.string().trim().max(1000).optional() }),
 ]);
 
 export async function recordDispense(actorId: string, input: z.infer<typeof pharmacyAction>) {
@@ -15,18 +15,26 @@ export async function recordDispense(actorId: string, input: z.infer<typeof phar
   const kind = returning ? 'RETURN' : 'DISPENSE';
   const quantityDelta = input.quantity * (returning ? 1 : -1);
   return prisma.$transaction(async tx => {
-    const previous = await tx.stockMovement.findUnique({ where: { requestKey: input.requestKey } });
+    const previous = await tx.stockMovement.findUnique({ where: { requestKey: input.requestKey }, include: { invoiceCredit: true } });
     if (previous) {
       if (previous.actorId !== actorId || previous.kind !== kind || previous.quantityDelta !== quantityDelta ||
-        (returning ? previous.returnOfId !== input.movementId : previous.prescriptionMedicineId !== input.lineId)) throw new OutpatientError('This request key was already used.');
+        (returning ? previous.returnOfId !== input.movementId || (!!previous.invoiceCredit && previous.invoiceCredit.reason !== input.reason) : previous.prescriptionMedicineId !== input.lineId)) throw new OutpatientError('This request key was already used.');
       return previous;
     }
     const source = returning ? await tx.stockMovement.findUnique({ where: { id: input.movementId }, include: { returns: true } }) : null;
+    let invoiceLineId: number | undefined;
     if (returning) {
       if (!source || source.kind !== 'DISPENSE') throw new OutpatientError('Dispense record not found.', 404);
       const available = -source.quantityDelta - source.returns.reduce((total, item) => total + item.quantityDelta, 0);
       if (input.quantity > available) throw new OutpatientError('Return quantity exceeds the quantity dispensed.');
-      if (await tx.invoiceLine.findUnique({ where: { sourceKey: `medicine:${source.id}` } })) throw new OutpatientError('This dispense has been invoiced. Contact the cashier.');
+      const billed = await tx.invoiceLine.findUnique({ where: { sourceKey: `medicine:${source.id}` }, include: { credits: true } });
+      if (billed) {
+        if (!input.reason) throw new OutpatientError('Enter the reason for the invoiced return.', 400);
+        if (source.unitPriceMinor === null || source.unitPriceMinor * input.quantity + billed.credits.reduce((sum, credit) => sum + credit.amountMinor, 0) > billed.amountMinor) {
+          throw new OutpatientError('The credit would exceed the original invoice line.');
+        }
+        invoiceLineId = billed.id;
+      }
     }
     const lineId = returning ? source?.prescriptionMedicineId : input.lineId;
     if (!lineId) throw new OutpatientError('Prescription item not found.', 404);
@@ -46,7 +54,13 @@ export async function recordDispense(actorId: string, input: z.infer<typeof phar
     if (balanceAfter < 0) throw new OutpatientError('Insufficient stock.');
     await tx.medicine.update({ where: { id: medicine.id }, data: { stock: balanceAfter,
       status: medicine.status === 'DISCONTINUED' ? medicine.status : computeMedicineStatus(balanceAfter, medicine.minimumStock) } });
-    return tx.stockMovement.create({ data: { medicineId: medicine.id, prescriptionMedicineId: lineId,
+    const movement = await tx.stockMovement.create({ data: { medicineId: medicine.id, prescriptionMedicineId: lineId,
       returnOfId: source?.id, kind, quantityDelta, balanceAfter, unitPriceMinor: price, actorId, requestKey: input.requestKey } });
+    if (returning && invoiceLineId !== undefined && price !== null && input.reason) {
+      const invoiceCredit = await tx.invoiceCredit.create({ data: { invoiceLineId, stockMovementId: movement.id,
+        amountMinor: price * input.quantity, reason: input.reason, actorId } });
+      return { ...movement, invoiceCredit };
+    }
+    return movement;
   });
 }

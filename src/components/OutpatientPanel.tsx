@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { formatPkr, parseMinor } from '@/lib/money';
+import { invoiceTotals, paymentRemaining } from '@/lib/billing-balances';
 
-type Payment = { id: number; amountMinor: number };
-type Collection = { method: string; amountMinor: number; count: number };
-type Invoice = { id: number; totalMinor: number; payments: Payment[]; lines: { id: number; description: string; amountMinor: number }[] };
+type Payment = { id: number; amountMinor: number; method: string; refunds: { id: number; amountMinor: number }[] };
+type Collection = { method: string; amountMinor: number; count: number; refundedMinor: number };
+type Invoice = { id: number; totalMinor: number; payments: Payment[]; lines: { id: number; description: string; amountMinor: number; credits: { amountMinor: number }[] }[] };
 type Charge = { sourceKey: string; description: string; amountMinor: number | null };
 type Billing = { patientName: string; available: Charge[]; invoices: Invoice[] };
 type Movement = { id: number; kind: string; quantityDelta: number; returnOfId: number | null; balanceAfter: number };
@@ -23,8 +24,9 @@ async function json<T>(path: string, data?: object, method = 'POST'): Promise<T>
   return body;
 }
 
-export default function OutpatientPanel({ mode, initialId, canPrice }: { mode: 'billing' | 'pharmacy'; initialId?: number; canPrice?: boolean }) {
+export default function OutpatientPanel({ mode, initialId, canPrice, inpatient = false, canAdjust = false }: { mode: 'billing' | 'pharmacy'; initialId?: number; canPrice?: boolean; inpatient?: boolean; canAdjust?: boolean }) {
   const path = `/api/${mode}`;
+  const encounterKey = inpatient ? 'stayId' : 'appointmentId';
   const [visit, setVisit] = useState<Billing | Pharmacy | null>(null);
   const [id, setId] = useState(initialId ?? 0);
   const [medicines, setMedicines] = useState<Medicine[] | null>(null);
@@ -32,7 +34,7 @@ export default function OutpatientPanel({ mode, initialId, canPrice }: { mode: '
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [receipt, setReceipt] = useState<number | null>(null);
+  const [receipt, setReceipt] = useState<{ id: number; kind: 'payment' | 'refund' } | null>(null);
   const [collections, setCollections] = useState<Collection[] | null>(null);
   const retryKeys = useRef(new Map<string, string>());
 
@@ -53,14 +55,14 @@ export default function OutpatientPanel({ mode, initialId, canPrice }: { mode: '
   useEffect(() => {
     if (!initialId) return;
     let active = true;
-    json<Billing | Pharmacy>(`${path}?appointmentId=${initialId}`).then(data => { if (active) setVisit(data); })
+    json<Billing | Pharmacy>(`${path}?${encounterKey}=${initialId}`).then(data => { if (active) setVisit(data); })
       .catch(error => { if (active) setError(error.message); });
     return () => { active = false; };
-  }, [initialId, path]);
+  }, [initialId, path, encounterKey]);
 
   async function load(appointmentId: number) {
     setVisit(null); setReceipt(null);
-    const data = await json<Billing | Pharmacy>(`${path}?appointmentId=${appointmentId}`);
+    const data = await json<Billing | Pharmacy>(`${path}?${encounterKey}=${appointmentId}`);
     setVisit(data); setId(appointmentId);
   }
 
@@ -71,16 +73,17 @@ export default function OutpatientPanel({ mode, initialId, canPrice }: { mode: '
     void run(async () => {
       const change = data(payload);
       const signature = JSON.stringify(change);
-      if ('action' in change && ['payment', 'dispense', 'return'].includes(String(change.action))) {
+      if ('action' in change && ['payment', 'refund', 'inpatient-charge', 'dispense', 'return'].includes(String(change.action))) {
         const requestKey = retryKeys.current.get(signature) ?? crypto.randomUUID();
         retryKeys.current.set(signature, requestKey);
         Object.assign(change, { requestKey });
       }
       const result = await json<{ id: number }>(path, change);
+      const updated = await json<Billing | Pharmacy>(`${path}?${encounterKey}=${id}`);
+      setVisit(updated);
       retryKeys.current.delete(signature);
-      await load(id);
       setMessage(success);
-      if (key === 'payment') setReceipt(result.id);
+      if (key === 'payment' || key === 'refund') setReceipt({ id: result.id, kind: key });
       form.reset();
     });
   }
@@ -88,33 +91,48 @@ export default function OutpatientPanel({ mode, initialId, canPrice }: { mode: '
   const bill = visit && 'invoices' in visit ? visit : null;
   const pharmacy = visit && 'prescription' in visit ? visit : null;
   return <main className="mx-auto max-w-5xl space-y-4 p-6 text-gray-900">
-    <h1 className="text-2xl font-bold">{mode === 'billing' ? 'Billing' : 'Pharmacy'}</h1>
+    <h1 className="text-2xl font-bold">{mode === 'billing' ? inpatient ? 'Inpatient billing' : 'Outpatient billing' : 'Pharmacy'}</h1>
+    {mode === 'billing' && <nav className="flex gap-4 text-blue-700"><Link href="/billing">Outpatient billing</Link><Link href="/billing?kind=inpatient">Inpatient billing</Link></nav>}
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
       event.preventDefault(); const term = Number(new FormData(event.currentTarget).get('id')); void run(() => load(term));
-    }}><label>Appointment number<input className={`${input} block`} name="id" type="number" min="1" required defaultValue={initialId} /></label><button className={button} disabled={busy}>Open visit</button></form>
+    }}><label>{inpatient ? 'Inpatient episode number' : 'Appointment number'}<input className={`${input} block`} name="id" type="number" min="1" required defaultValue={initialId} /></label><button className={button} disabled={busy}>Open {inpatient ? 'episode' : 'visit'}</button></form>
     {error && <p role="alert" className="rounded bg-red-50 p-2 text-red-800">{error}</p>}
     {message && <p role="status">{message}</p>}
-    {collections && <section className="rounded border bg-white p-3"><h2 className="font-semibold">Today’s posted collections · {formatPkr(collections.reduce((total, entry) => total + entry.amountMinor, 0))}</h2>
-      {collections.map(entry => <span key={entry.method} className="mr-4 text-sm">{entry.method} · {formatPkr(entry.amountMinor)} · {entry.count} payments</span>)}</section>}
-    {receipt && <Link className="font-semibold text-blue-700 underline" href={`/billing/receipts/${receipt}`}>Open receipt #{receipt}</Link>}
+    {collections && <section className="rounded border bg-white p-3"><h2 className="font-semibold">Today’s net collections · {formatPkr(collections.reduce((total, entry) => total + entry.amountMinor, 0))}</h2>
+      {collections.map(entry => <span key={entry.method} className="mr-4 text-sm">{entry.method} · {formatPkr(entry.amountMinor)} · {entry.count} payments{entry.refundedMinor > 0 && ` · ${formatPkr(entry.refundedMinor)} refunded`}</span>)}</section>}
+    {receipt && <Link className="font-semibold text-blue-700 underline" href={`/billing/${receipt.kind === 'refund' ? 'refunds' : 'receipts'}/${receipt.id}`}>Open {receipt.kind === 'refund' ? 'refund ' : ''}receipt #{receipt.id}</Link>}
     {bill && <>
-      <h2 className="text-xl font-semibold">{bill.patientName} · Visit #{id}</h2>
-      <form key={`charges-${bill.invoices.length}-${id}`} className="space-y-2 rounded border bg-white p-4" onSubmit={event => submit(event, form => ({ action: 'invoice', appointmentId: id, sources: form.getAll('sources') }), 'Invoice issued.')}>
+      <h2 className="text-xl font-semibold">{bill.patientName} · {inpatient ? 'Episode' : 'Visit'} #{id}</h2>
+      {inpatient && canAdjust && <form className="flex flex-wrap items-end gap-2 rounded border bg-white p-4" onSubmit={event => submit(event, form => ({ action: 'inpatient-charge', stayId: id, description: form.get('description'), amountMinor: parseMinor(form.get('amount')) }), 'Inpatient charge added.')}>
+        <label>Approved ward or service charge<input className={`${input} block`} name="description" required maxLength={160} /></label><label>Amount (PKR)<input className={`${input} block w-32`} name="amount" required type="number" min="0.01" step="0.01" /></label><button className={button} disabled={busy}>Add charge</button>
+      </form>}
+      <form key={`charges-${bill.invoices.length}-${id}`} className="space-y-2 rounded border bg-white p-4" onSubmit={event => submit(event, form => ({ action: inpatient ? 'inpatient-invoice' : 'invoice', [encounterKey]: id, sources: form.getAll('sources') }), 'Invoice issued.')}>
         <h3 className="font-semibold">Unbilled charges</h3>
         {bill.available.map(line => <label className="flex gap-2" key={line.sourceKey}><input type="checkbox" name="sources" value={line.sourceKey} disabled={line.amountMinor === null} defaultChecked={line.amountMinor !== null} />{line.description} · {line.amountMinor === null ? 'Price unavailable' : formatPkr(line.amountMinor)}</label>)}
         {!bill.available.length && <p>No unbilled charges.</p>}
         <button className={button} disabled={busy || !bill.available.some(line => line.amountMinor !== null)}>Issue invoice</button>
       </form>
       {bill.invoices.map(invoice => {
-        const paid = invoice.payments.reduce((total, payment) => total + payment.amountMinor, 0);
+        const totals = invoiceTotals(invoice);
         return <section key={invoice.id} className="space-y-2 rounded border bg-white p-4">
-          <h3 className="font-semibold">Invoice #{invoice.id} · {formatPkr(invoice.totalMinor)}</h3><p>Paid {formatPkr(paid)} · Balance {formatPkr(invoice.totalMinor - paid)}</p>
-          <ul className="list-disc pl-5">{invoice.lines.map(line => <li key={line.id}>{line.description} · {formatPkr(line.amountMinor)}</li>)}</ul>
-          {invoice.payments.map(payment => <Link key={payment.id} className="mr-3 text-blue-700 underline" href={`/billing/receipts/${payment.id}`}>Receipt #{payment.id} · {formatPkr(payment.amountMinor)}</Link>)}
-          {paid < invoice.totalMinor && <form className="flex flex-wrap items-end gap-2" onSubmit={event => submit(event, form => ({
+          <h3 className="font-semibold">Invoice #{invoice.id} · {formatPkr(invoice.totalMinor)}</h3>
+          <p>Credits {formatPkr(totals.creditMinor)} · Net paid {formatPkr(totals.paidMinor)} · Balance {formatPkr(totals.balanceMinor)}{totals.refundableMinor > 0 && ` · Refundable credit ${formatPkr(totals.refundableMinor)}`}</p>
+          <ul className="list-disc pl-5">{invoice.lines.map(line => <li key={line.id}>{line.description} · {formatPkr(line.amountMinor)}{line.credits.length > 0 && ` · Credit ${formatPkr(line.credits.reduce((sum, credit) => sum + credit.amountMinor, 0))}`}</li>)}</ul>
+          {invoice.payments.map(payment => <div className="space-y-2 border-t pt-2" key={payment.id}>
+            <Link className="mr-3 text-blue-700 underline" href={`/billing/receipts/${payment.id}`}>Receipt #{payment.id} · {formatPkr(payment.amountMinor)}</Link>
+            {payment.refunds.map(refund => <Link key={refund.id} className="mr-3 text-blue-700 underline" href={`/billing/refunds/${refund.id}`}>Refund #{refund.id} · {formatPkr(refund.amountMinor)}</Link>)}
+            {canAdjust && paymentRemaining(payment) > 0 && <details><summary className="cursor-pointer font-medium text-blue-700">Record refund for this payment</summary>
+              <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={event => submit(event, form => ({ action: 'refund', paymentId: payment.id, kind: form.get('kind'), amountMinor: parseMinor(form.get('amount')), reason: form.get('reason'), reference: form.get('reference') }), 'Refund recorded.', 'refund')}>
+                <label>Type<select className={`${input} block`} name="kind"><option value="CREDIT">Invoice credit</option><option value="CORRECTION">Payment correction</option></select></label>
+                <label>Amount (PKR)<input className={`${input} block w-28`} name="amount" required type="number" min="0.01" max={paymentRemaining(payment) / 100} step="0.01" /></label>
+                <label>Reason<input className={`${input} block`} name="reason" required maxLength={1000} /></label><label>Transaction reference<input className={`${input} block`} name="reference" required={payment.method !== 'CASH'} maxLength={120} /></label><button className={button} disabled={busy}>Record refund</button>
+              </form>
+            </details>}
+          </div>)}
+          {totals.balanceMinor > 0 && <form className="flex flex-wrap items-end gap-2" onSubmit={event => submit(event, form => ({
             action: 'payment', invoiceId: invoice.id, amountMinor: parseMinor(form.get('amount')), method: form.get('method'), reference: form.get('reference'),
           }), 'Payment recorded.', 'payment')}>
-            <label>Amount (PKR)<input className={`${input} block w-32`} required type="number" name="amount" min="0.01" max={(invoice.totalMinor - paid) / 100} step="0.01" /></label>
+            <label>Amount (PKR)<input className={`${input} block w-32`} required type="number" name="amount" min="0.01" max={totals.balanceMinor / 100} step="0.01" /></label>
             <label>Method<select className={`${input} block`} name="method"><option>CASH</option><option>CARD</option><option>TRANSFER</option></select></label>
             <label>Reference<input className={`${input} block`} name="reference" maxLength={120} /></label><button className={button} disabled={busy}>Record payment</button>
           </form>}
@@ -134,8 +152,9 @@ export default function OutpatientPanel({ mode, initialId, canPrice }: { mode: '
           </form>}
           {item.movements.filter(movement => movement.kind === 'DISPENSE').map(movement => {
             const available = -movement.quantityDelta - item.movements.filter(row => row.returnOfId === movement.id).reduce((total, row) => total + row.quantityDelta, 0);
-            return available > 0 && <form key={movement.id} className="flex items-end gap-2" onSubmit={event => submit(event, form => ({ action: 'return', movementId: movement.id, quantity: Number(form.get('quantity')) }), 'Stock returned.')}>
-              <label>Return from dispense #{movement.id}<input required className={`${input} block w-24`} type="number" step="1" min="1" max={available} name="quantity" /></label><button className={button} disabled={busy}>Return stock</button>
+            return available > 0 && <form key={movement.id} className="flex flex-wrap items-end gap-2" onSubmit={event => submit(event, form => ({ action: 'return', movementId: movement.id, quantity: Number(form.get('quantity')), reason: form.get('reason') }), 'Stock returned. Invoiced returns appear as credits in Billing.')}>
+              <label>Return from dispense #{movement.id}<input required className={`${input} block w-24`} type="number" step="1" min="1" max={available} name="quantity" /></label>
+              <label>Return reason<input required className={`${input} block`} name="reason" maxLength={1000} /></label><button className={button} disabled={busy}>Return stock</button>
             </form>;
           })}
         </section>;
