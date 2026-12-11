@@ -16,6 +16,7 @@ const clinicalRecords = '20261211000600_outpatient_clinical_records';
 const labAndBatches = '20261212000100_specimens_report_safety_and_batches';
 const theatre = '20261212000200_operating_theatre';
 const intensiveCare = '20261212000300_intensive_care';
+const maternity = '20261212000400_maternity_care';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -312,5 +313,36 @@ test('ICU migration preserves ward occupancy and keeps a single open ICU admissi
   assert.throws(() => db.exec("UPDATE IcuObservation SET notes = 'Changed'"), /append-only/);
   assert.throws(() => db.exec('DELETE FROM IcuAcknowledgement'), /append-only/);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM IcuEpisode WHERE endedAt IS NULL').get().n, 1);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('maternity migration preserves appointments and protects delivery relationships', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, intensiveCare);
+  const visit = addVisit(db, '00000001201', null);
+  db.exec(`
+    INSERT INTO Patient (id, firstName) VALUES (1, 'Synthetic mother'), (2, 'Synthetic newborn'), (3, 'Other');
+    INSERT INTO Doctor (id, name) VALUES (1, 'Sample doctor');
+    INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+    VALUES ('nurse', 'Sample nurse', 'phase12@example.test', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+    UPDATE Appointment SET patientId = 1 WHERE id = ${visit};
+  `);
+  const before = db.prepare('SELECT * FROM Appointment WHERE id = ?').get(visit);
+  applyThrough(db, maternity, maternity);
+  assert.deepEqual(db.prepare('SELECT * FROM Appointment WHERE id = ?').get(visit), before);
+  const open = db.prepare("INSERT INTO MaternityCase (id, patientId, doctorId, nurseId, appointmentId) VALUES (?, ?, 1, 'nurse', ?)");
+  assert.throws(() => open.run(1, 3, visit), /must match the case patient/);
+  open.run(1, 1, visit);
+  assert.throws(() => open.run(2, 1, visit), /UNIQUE constraint failed/);
+  assert.throws(() => db.exec("INSERT INTO MaternityBirth (caseId, sequence, birthAt, outcome, sex) VALUES (1, 1, CURRENT_TIMESTAMP, 'LIVE_BIRTH', 'OTHER')"), /CHECK constraint failed/);
+  db.exec(`
+    INSERT INTO MaternityBirth (id, caseId, sequence, birthAt, outcome, sex, newbornId, firstName, lastName)
+    VALUES (1, 1, 1, CURRENT_TIMESTAMP, 'LIVE_BIRTH', 'OTHER', 2, 'Sample', 'Newborn');
+    INSERT INTO MaternityEntry (id, caseId, birthId, kind, actorId, actorName, details, requestKey)
+    VALUES (1, 1, 1, 'NEWBORN_POSTNATAL', 'nurse', 'Sample nurse', '{}', 'synthetic');
+  `);
+  assert.throws(() => db.exec("UPDATE MaternityBirth SET outcome = 'STILLBIRTH'"), /append-only/);
+  assert.throws(() => db.exec('DELETE FROM MaternityEntry'), /append-only/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

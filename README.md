@@ -17,6 +17,7 @@ A single-hospital management application for reception, clinicians, laboratory s
 | Emergency and inpatient | Triage, admissions, ward and bed board, transfers, nursing observations and handovers, medication orders and administration charting, and printable discharge summaries |
 | Operating theatre | Room and team scheduling, pre-operative checks, anaesthesia and operative records, recovery handoff, and signed addenda |
 | Intensive care | ICU admissions and capacity, bed transfers and step-down with handoff, observations by admission, and clinician acknowledgement of escalations |
+| Maternity | Antenatal assessments, labour admissions and progress, signed multiple-birth deliveries, newborn registration, and maternal and newborn postnatal follow-up |
 | Hospital operations | Suppliers, purchase orders, partial deliveries, staff rosters, incident review, and management reports |
 | Patient portal | One-time enrollment with staff identity verification, followed by access to the linked patient's own records |
 
@@ -105,3 +106,9 @@ Staff handle study storage, specimen shipment, partner communications, payer sub
 - Administrators add an ICU ward and beds in the **Ward and bed board**. The **ICU board** shows occupied, available, and out-of-service beds. The attending doctor admits the patient to ICU from an eligible emergency or inpatient care episode or a direct admission request.
 - From the care episode, nurses and the attending doctor can move a patient between ICU beds. The attending doctor can step the patient down to a ward. ICU admission and transfers record the reason and receiving team handoff. Step-down preserves the inpatient stay, and ICU readmission starts a new monitoring chart within that stay.
 - The assigned doctor and nurses record measurements, support and devices, and clinical notes in the ICU chart. Escalations are entered by staff and acknowledged by the attending doctor in HMS. The chart records manual observations and has no bedside-monitor integration. Historical observations remain available after step-down, referral, or discharge.
+
+## Maternity
+
+- The assigned doctor opens **Maternity care** from a checked-in or completed appointment or an active admission and assigns a nurse. The team records antenatal assessments. The doctor links the mother's active admission before starting labour.
+- The team adds labour observations, and the doctor signs the delivery record. A multiple-birth delivery is saved as one transaction. Each live-born newborn receives a separate patient registry number. Stillbirth outcomes are documented in the delivery record.
+- The team records maternal and newborn assessments separately. These follow-ups remain available after the maternal hospital discharge. The doctor closes the maternity case with a documented disposition. Access to this chart is limited to the assigned maternity doctor and nurse.

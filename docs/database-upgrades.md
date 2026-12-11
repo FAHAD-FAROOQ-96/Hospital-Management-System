@@ -38,3 +38,5 @@ The lab safeguards and batch-stock migration adds tables for specimen IDs, repor
 The operating theatre migration adds rooms, case bookings, and append-only perioperative entries. Existing patients, appointments, and stays retain their IDs and history. Configure rooms and assign active staff before booking cases.
 
 The intensive care migration adds ICU admissions, observations, and acknowledgements. Existing wards, beds, and occupancy remain in place. Administrators can configure ICU wards and beds after the upgrade.
+
+The maternity migration adds case, birth, and clinical timeline records. It keeps existing registry and encounter records in place. Live-born newborn registry records are created when an assigned doctor signs a new delivery.

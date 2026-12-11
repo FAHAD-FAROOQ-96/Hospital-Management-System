@@ -92,6 +92,7 @@ model Appointment {
   recordedAllergies PatientAllergy[]
   resolvedAllergies PatientAllergyResolution[]
   theatreCases      TheatreCase[]
+  maternityBookings MaternityCase[]
 
   @@index([phone])
   @@index([appointmentType])
@@ -121,6 +122,7 @@ model Doctor {
   imagingOrders    ImagingOrder[]
   theatreSurgeries TheatreCase[] @relation("TheatreSurgeon")
   theatreAnaesthesia TheatreCase[] @relation("TheatreAnaesthetist")
+  maternityCases   MaternityCase[]
 }
 
 model Patient {
@@ -143,6 +145,8 @@ model Patient {
   payerCoverages   PayerCoverage[]
   allergies        PatientAllergy[]
   theatreCases     TheatreCase[]
+  maternityCases   MaternityCase[]
+  maternityBirth   MaternityBirth?
 
   @@index([phone])
 }
@@ -528,6 +532,7 @@ model User {
   enteredLabResults    TestResultValue[]
   createdAppointments  Appointment[]
   theatreNursing       TheatreCase[]
+  maternityNursing     MaternityCase[]
 
   @@map("user")
 }
@@ -886,10 +891,79 @@ model CareStay {
   imagingOrders      ImagingOrder[]
   theatreCases       TheatreCase[]
   icuEpisodes        IcuEpisode[]
+  maternityIntakes   MaternityCase[] @relation("MaternityIntake")
+  maternityLabour    MaternityCase[] @relation("MaternityLabour")
 
   @@index([patientId, arrivedAt])
   @@index([doctorId, status])
   @@index([source, status])
+}
+
+model MaternityCase {
+  id              Int      @id @default(autoincrement())
+  patientId       Int
+  doctorId        Int
+  nurseId         String
+  appointmentId   Int?
+  intakeStayId    Int?
+  labourStayId    Int?
+  dueOn           String?
+  status          String   @default("ANTENATAL")
+  openedAt        DateTime @default(now())
+  labourAt        DateTime?
+  deliveredAt     DateTime?
+  closedAt        DateTime?
+  patient         Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor          Doctor @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  nurse           User @relation(fields: [nurseId], references: [id], onDelete: Restrict)
+  appointment     Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  intakeStay      CareStay? @relation("MaternityIntake", fields: [intakeStayId], references: [id], onDelete: Restrict)
+  labourStay      CareStay? @relation("MaternityLabour", fields: [labourStayId], references: [id], onDelete: Restrict)
+  entries         MaternityEntry[]
+  births          MaternityBirth[]
+
+  @@index([patientId, openedAt])
+  @@index([doctorId, status])
+  @@index([nurseId, status])
+  @@index([appointmentId])
+  @@index([intakeStayId])
+  @@index([labourStayId, status])
+}
+
+model MaternityBirth {
+  id              Int      @id @default(autoincrement())
+  caseId          Int
+  sequence        Int
+  newbornId       Int?     @unique
+  firstName       String?
+  lastName        String?
+  birthAt         DateTime
+  outcome         String
+  sex             String
+  weightGrams     Int?
+  note            String?
+  case            MaternityCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  newborn         Patient? @relation(fields: [newbornId], references: [id], onDelete: Restrict)
+  entries         MaternityEntry[]
+
+  @@unique([caseId, sequence])
+}
+
+model MaternityEntry {
+  id              Int      @id @default(autoincrement())
+  caseId          Int
+  birthId         Int?
+  kind            String
+  actorId         String
+  actorName       String
+  recordedAt      DateTime @default(now())
+  details         String
+  requestKey      String   @unique
+  case            MaternityCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  birth           MaternityBirth? @relation(fields: [birthId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, id])
+  @@index([birthId])
 }
 
 model IcuEpisode {

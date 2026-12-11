@@ -99,6 +99,10 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
     if (!stay) throw new OutpatientError('Care episode not found.', 404);
     if (stay.endedAt) throw new OutpatientError('This care episode is closed.');
     if (['discharge', 'left'].includes(input.action) &&
+        await tx.maternityCase.findFirst({ where: { labourStayId: id, status: 'LABOUR' }, select: { id: true } })) {
+      throw new OutpatientError('Record delivery or an external maternity transfer before closing the labour admission.');
+    }
+    if (['discharge', 'left'].includes(input.action) &&
         await tx.theatreCase.count({ where: { careStayId: id, status: { in: openTheatreStatuses } } })) {
       throw new OutpatientError('Resolve the linked theatre case before closing this care episode.');
     }
