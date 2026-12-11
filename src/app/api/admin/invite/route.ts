@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     });
 
     // Simulate sending email
-    const inviteLink = `${process.env.NEXT_PUBLIC_BETTER_AUTH_URL || "http://localhost:3000"}/invite/${token}`;
+    const inviteLink = new URL(`/invite/${token}`, process.env.BETTER_AUTH_URL || new URL(request.url).origin).toString();
     
     console.log("=========================================");
     console.log("📧 INVITATION EMAIL SENT");

@@ -137,7 +137,7 @@ export default async function HomePage() {
                 )}
                 <LogoutButton />
               </div>
-              {['ADMIN', 'SUPER_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'LAB_TECHNICIAN', 'PHARMACIST', 'RADIOLOGIST', 'RADIOLOGY_TECHNICIAN'].includes(session.user.role) && <nav className="flex gap-4 text-blue-700"><Link href="/operations/roster">Staff roster</Link><Link href="/operations/incidents">Report an incident</Link></nav>}
+              {['ADMIN', 'SUPER_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'LAB_TECHNICIAN', 'PHARMACIST', 'RADIOLOGIST', 'RADIOLOGY_TECHNICIAN'].includes(session.user.role) && <nav className="flex gap-4 text-blue-700"><Link href="/facilities">Facilities</Link><Link href="/operations/roster">Staff roster</Link><Link href="/operations/incidents">Report an incident</Link></nav>}
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row gap-4 mt-4">

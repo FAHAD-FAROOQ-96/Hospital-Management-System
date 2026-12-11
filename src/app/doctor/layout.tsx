@@ -22,6 +22,7 @@ export default async function DoctorLayout({
           <Link href="/theatre" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Operating theatre</Link>
           <Link href="/maternity" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Maternity care</Link>
           <Link href="/blood-bank" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Blood bank</Link>
+          <Link href="/facilities/transfers" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Facility transfers</Link>
           <Link href="/radiology" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Radiology and imaging</Link>
           <Link href="/care" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Emergency and inpatient care</Link>
           <Link href="/operations/roster" className="block rounded-lg px-4 py-3 font-medium text-gray-700 dark:text-gray-300">My roster</Link>

@@ -42,3 +42,5 @@ The intensive care migration adds ICU admissions, observations, and acknowledgem
 The maternity migration adds case, birth, and clinical timeline records. It keeps existing registry and encounter records in place. Live-born newborn registry records are created when an assigned doctor signs a new delivery.
 
 The blood bank migration adds donor, unit, request, compatibility, and event tables without rewriting existing data. Enter donor and unit identifiers from verified records when beginning to use the blood bank.
+
+The multi-facility migration adds database binding, transfer, patient identity mapping, and aggregate snapshot tables. It leaves existing staff and patient records at their original facility. Use the [facility setup guide](facilities.md) to bind each database to its own deployment.

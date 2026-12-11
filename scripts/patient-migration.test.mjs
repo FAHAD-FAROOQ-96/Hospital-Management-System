@@ -18,6 +18,7 @@ const theatre = '20261212000200_operating_theatre';
 const intensiveCare = '20261212000300_intensive_care';
 const maternity = '20261212000400_maternity_care';
 const bloodBank = '20261212000500_blood_bank';
+const facilities = '20261212000600_facility_network';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -377,5 +378,28 @@ test('blood bank migration preserves patient links and enforces exclusive unit r
     VALUES (1, 1, 'Synthetic specimen', 'Synthetic report', 'O+', 'COMPATIBLE', 20, 'Synthetic', 'lab', 'Synthetic lab');
   `);
   assert.throws(() => db.exec("UPDATE BloodCompatibility SET notes = 'Changed'"), /append-only/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('facility migration preserves care stays and protects database binding and open transfers', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, bloodBank);
+  db.exec(`
+    INSERT INTO Patient (id, firstName, lastName) VALUES (1, 'Synthetic', 'Patient');
+    INSERT INTO CareStay (id, patientId, source, arrivalReason) VALUES (1, 1, 'DIRECT', 'Synthetic');
+  `);
+  const before = db.prepare('SELECT * FROM CareStay').all();
+  applyThrough(db, facilities, facilities);
+  assert.deepEqual(db.prepare('SELECT * FROM CareStay').all(), before);
+  db.exec("INSERT INTO FacilityIdentity (id, code) VALUES (1, 'MAIN')");
+  assert.throws(() => db.exec("UPDATE FacilityIdentity SET code = 'NORTH'"), /binding is immutable/);
+  assert.throws(() => db.exec("INSERT INTO FacilityIdentity (id, code) VALUES (2, 'NORTH')"), /CHECK constraint failed/);
+  const offer = db.prepare("INSERT INTO FacilityOutbound (id, stayId, target, packet, offeredById, offeredByName) VALUES (?, 1, 'NORTH', 'Synthetic encrypted packet', 'doctor', 'Synthetic doctor')");
+  offer.run('first');
+  assert.throws(() => offer.run('other'), /UNIQUE constraint failed/);
+  db.exec("UPDATE FacilityOutbound SET cancelledAt = CURRENT_TIMESTAMP WHERE id = 'first'");
+  offer.run('other');
+  assert.throws(() => db.exec("UPDATE FacilityOutbound SET completedAt = CURRENT_TIMESTAMP WHERE id = 'other'"), /CHECK constraint failed/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

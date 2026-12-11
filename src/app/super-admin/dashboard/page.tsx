@@ -26,7 +26,7 @@ export default async function SuperAdminDashboard() {
         <nav className="flex flex-wrap gap-4 text-blue-700 dark:text-blue-300">
           <Link href="/registry">Patient registry</Link><Link href="/appointments">Appointments</Link><Link href="/super-admin/doctor-availability">Doctor availability</Link>
         </nav>
-        <nav className="flex gap-4 text-blue-700 dark:text-blue-300"><Link href="/pharmacy">Pharmacy</Link><Link href="/billing">Billing</Link><Link href="/radiology">Radiology</Link><Link href="/external-labs">External lab orders</Link><Link href="/billing/payers">Payer claims</Link><Link href="/care">Emergency and inpatient care</Link><Link href="/theatre">Operating theatre</Link><Link href="/blood-bank?view=stock">Blood bank</Link></nav>
+        <nav className="flex gap-4 text-blue-700 dark:text-blue-300"><Link href="/pharmacy">Pharmacy</Link><Link href="/billing">Billing</Link><Link href="/radiology">Radiology</Link><Link href="/external-labs">External lab orders</Link><Link href="/billing/payers">Payer claims</Link><Link href="/care">Emergency and inpatient care</Link><Link href="/theatre">Operating theatre</Link><Link href="/blood-bank?view=stock">Blood bank</Link><Link href="/facilities">Facilities</Link><Link href="/facilities/reports">Facility reporting</Link></nav>
         <nav className="flex flex-wrap gap-4 text-blue-700 dark:text-blue-300"><Link href="/operations/procurement">Procurement</Link><Link href="/operations/roster">Roster</Link><Link href="/operations/incidents">Incidents</Link><Link href="/operations/reports">Reports</Link><Link href="/operations/enrollment">Portal enrollment</Link></nav>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

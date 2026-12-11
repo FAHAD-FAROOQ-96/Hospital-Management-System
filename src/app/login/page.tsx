@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -10,7 +10,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [facilityName, setFacilityName] = useState("");
   const router = useRouter();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/facility", { signal: controller.signal }).then(response => response.ok ? response.json() : null)
+      .then(facility => { if (facility?.name) setFacilityName(facility.name); }).catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,6 +70,7 @@ export default function LoginPage() {
           <h2 className="mt-2 text-center text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">
             Sign in to your account
           </h2>
+          {facilityName && <p className="mt-2 text-center font-medium text-gray-600 dark:text-gray-300">{facilityName}</p>}
           <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
             Or{" "}
             <Link href="/signup" className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300">

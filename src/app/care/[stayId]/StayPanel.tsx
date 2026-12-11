@@ -86,6 +86,7 @@ export default function StayPanel({ id, role }: { id: number; role: string }) {
     {stay && <>
       <header className={panel}><h1 className="text-2xl font-bold">{patientLabel(stay.patient)} · Episode #{stay.id}</h1><p>PAT-{stay.patient.id} · {statusLabel(stay.status)} · Arrived {careTime(stay.arrivedAt)}</p>
         <p>Attending doctor {stay.doctor?.name ?? 'unassigned'} · {stay.occupancy ? `${stay.occupancy.bed.ward.name} · ${stay.occupancy.bed.label}` : 'No bed assigned'}</p>{stay.arrivalReason && <p>{stay.arrivalReason}</p>}
+        {doctor && <Link className="text-blue-700 underline" href={`/facilities/transfers?stayId=${id}`}>Facility transfers for this episode</Link>}
         {stay.endedAt && <p>Closed {careTime(stay.endedAt)}</p>}
         {role !== 'RECEPTIONIST' && ['DISCHARGED', 'REFERRED'].includes(stay.status) && <Link className="text-blue-700 underline" href={`/care/${id}/discharge`}>View discharge summary</Link>}
         {stay.admittedAt && <nav className="flex gap-3 text-blue-700 underline">

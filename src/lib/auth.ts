@@ -5,6 +5,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/a
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { includesAdministrativeRole } from '@/lib/account-roles';
+import { localFacility } from '@/lib/facility-config';
 
 import {
   ac,
@@ -20,6 +21,7 @@ import {
 } from "@/lib/auth-ac";
 
 const prisma = new PrismaClient();
+const facility = localFacility();
 
 const adminAccountChanges = new Set([
   '/admin/create-user', '/admin/set-role', '/admin/update-user', '/admin/set-user-password',
@@ -27,6 +29,7 @@ const adminAccountChanges = new Set([
 ]);
 
 export const auth = betterAuth({
+  ...(facility.code !== 'MAIN' ? { advanced: { cookiePrefix: `hms-${facility.code.toLowerCase()}` } } : {}),
   database: prismaAdapter(prisma, {
     provider: "sqlite",
   }),

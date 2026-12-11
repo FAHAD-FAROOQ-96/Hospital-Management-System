@@ -150,6 +150,7 @@ model Patient {
   maternityCases   MaternityCase[]
   maternityBirth   MaternityBirth?
   bloodRequests    BloodRequest[]
+  facilityIdentity FacilityPatientIdentity?
 
   @@index([phone])
 }
@@ -898,10 +899,79 @@ model CareStay {
   maternityIntakes   MaternityCase[] @relation("MaternityIntake")
   maternityLabour    MaternityCase[] @relation("MaternityLabour")
   transfusionRequests BloodRequest[]
+  outboundTransfers FacilityOutbound[]
+  inboundTransfer FacilityInbound?
 
   @@index([patientId, arrivedAt])
   @@index([doctorId, status])
   @@index([source, status])
+}
+
+model FacilityIdentity {
+  id   Int    @id
+  code String @unique
+}
+
+model FacilityPatientIdentity {
+  patientId Int     @id
+  key       String  @unique
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+}
+
+model FacilityOutbound {
+  id              String   @id
+  stayId          Int
+  target          String
+  packet          String
+  offeredById     String
+  offeredByName   String
+  createdAt       DateTime @default(now())
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+  destinationStay Int?
+  completedById   String?
+  stay            CareStay @relation(fields: [stayId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([target, completedAt])
+  @@index([stayId])
+}
+
+model FacilityInbound {
+  id            String   @id
+  stayId        Int      @unique
+  source        String
+  sourceStay    Int
+  handoff       String
+  receipt       String
+  acceptedById  String
+  acceptedByName String
+  acceptedAt    DateTime @default(now())
+  stay          CareStay @relation(fields: [stayId], references: [id], onDelete: Restrict)
+
+  @@index([source, acceptedAt])
+}
+
+model FacilityDeclined {
+  id           String   @id
+  source       String
+  reason       String
+  receipt      String
+  declinedById String
+  declinedAt   DateTime @default(now())
+}
+
+model FacilityReportSnapshot {
+  id          Int      @id @default(autoincrement())
+  source      String
+  from        String
+  to          String
+  generatedAt DateTime
+  metrics     String
+  importedBy  String
+
+  @@unique([source, from, to])
+  @@index([from, to])
 }
 
 model BloodDonor {

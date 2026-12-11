@@ -33,7 +33,7 @@ cp .env.example .env
 pnpm install --frozen-lockfile --ignore-scripts
 ```
 
-Set `BETTER_AUTH_SECRET` in `.env` to a generated secret. Keep the two auth URLs aligned with the address you use to open the app.
+Set `BETTER_AUTH_SECRET` in `.env` to a generated secret. Set `BETTER_AUTH_URL` to the address you use to open the app.
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
@@ -119,3 +119,7 @@ Staff handle study storage, specimen shipment, partner communications, payer sub
 - Blood bank staff register donors and receive units into quarantine with the donation reference, component, recorded group, storage location, and expiry. Lab staff record the screening decision and report reference before making an accepted, unexpired unit available.
 - The assigned doctor requests one unit per transfusion request and chooses a nurse. Lab staff enter externally determined compatibility results with specimen and report references. A current compatible result reserves a specific unexpired unit before issue. HMS tracks these results without interpreting blood groups or performing tests.
 - The assigned nurse verifies the recipient and unit identifiers and records start, completion, or stoppage. The clinical team can document reactions, and the timeline records author and time. An issued unit that was never started can be returned to quarantine for review. Open requests must be resolved before the encounter closes.
+
+## Multiple facilities
+
+Each facility runs its own HMS instance with a separate SQLite database, origin, auth secret, and staff accounts. Staff can belong to more than one facility by receiving an account at each one. Open **Facilities** to move between configured partners. See the [facility setup guide](docs/facilities.md) for deployment, transfers, and reporting.

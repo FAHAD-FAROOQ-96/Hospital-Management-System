@@ -93,12 +93,17 @@ async function placeBed(tx: Prisma.TransactionClient, stayId: number, bedId: num
   return `${bed.ward.name} · ${bed.label}`;
 }
 
-export async function changeCareStay(id: number, actor: CareActor, input: z.infer<typeof careChangeSchema>) {
+export async function changeCareStay(id: number, actor: CareActor, input: z.infer<typeof careChangeSchema>,
+  transfer?: { expectedId: string; transaction: Prisma.TransactionClient }) {
   if (!access[input.action].some(role => role === actor.role)) throw new OutpatientError('This action is restricted to the responsible staff.', 403);
-  return prisma.$transaction(async tx => {
+  const change = async (tx: Prisma.TransactionClient) => {
     const stay = await tx.careStay.findUnique({ where: { id, AND: [doctorScope(actor)] }, include: careOverview });
     if (!stay) throw new OutpatientError('Care episode not found.', 404);
     if (stay.endedAt) throw new OutpatientError('This care episode is closed.');
+    if (['discharge', 'left'].includes(input.action) &&
+        await tx.facilityOutbound.findFirst({ where: { stayId: id, completedAt: null, cancelledAt: null, id: transfer ? { not: transfer.expectedId } : undefined }, select: { id: true } })) {
+      throw new OutpatientError('Confirm the facility transfer receipt before closing this care episode.');
+    }
     if (['discharge', 'left'].includes(input.action) &&
         await tx.bloodRequest.findFirst({ where: { careStayId: id, status: { in: openBloodStatuses } }, select: { id: true } })) {
       throw new OutpatientError('Resolve the open transfusion request before closing the care episode.');
@@ -201,5 +206,6 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
     if (Object.keys(data).length) await tx.careStay.update({ where: { id }, data });
     await record(tx, id, actor, input.action.toUpperCase().replaceAll('-', '_'), 'note' in input ? input.note : undefined, details);
     return tx.careStay.findUniqueOrThrow({ where: { id }, include: careOverview });
-  });
+  };
+  return transfer ? change(transfer.transaction) : prisma.$transaction(change);
 }
