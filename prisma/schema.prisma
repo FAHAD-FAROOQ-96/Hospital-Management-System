@@ -885,10 +885,50 @@ model CareStay {
   invoices           Invoice[]
   imagingOrders      ImagingOrder[]
   theatreCases       TheatreCase[]
+  icuEpisodes        IcuEpisode[]
 
   @@index([patientId, arrivedAt])
   @@index([doctorId, status])
   @@index([source, status])
+}
+
+model IcuEpisode {
+  id          Int      @id @default(autoincrement())
+  stayId      Int
+  startedAt   DateTime @default(now())
+  endedAt     DateTime?
+  disposition String?
+  stay        CareStay @relation(fields: [stayId], references: [id], onDelete: Restrict)
+  observations IcuObservation[]
+
+  @@index([stayId, startedAt])
+}
+
+model IcuObservation {
+  id           Int      @id @default(autoincrement())
+  episodeId    Int
+  observedAt   DateTime
+  recordedAt   DateTime @default(now())
+  actorId      String
+  actorName    String
+  measurements String
+  support      String?
+  notes        String?
+  escalation   String?
+  requestKey   String   @unique
+  episode      IcuEpisode @relation(fields: [episodeId], references: [id], onDelete: Restrict)
+  acknowledgement IcuAcknowledgement?
+
+  @@index([episodeId, observedAt, id])
+}
+
+model IcuAcknowledgement {
+  observationId Int @id
+  actorId       String
+  actorName     String
+  note          String
+  recordedAt    DateTime @default(now())
+  observation   IcuObservation @relation(fields: [observationId], references: [id], onDelete: Restrict)
 }
 
 model OperatingTheatre {

@@ -15,6 +15,7 @@ const diagnostics = '20261211000500_diagnostics_and_payer_billing';
 const clinicalRecords = '20261211000600_outpatient_clinical_records';
 const labAndBatches = '20261212000100_specimens_report_safety_and_batches';
 const theatre = '20261212000200_operating_theatre';
+const intensiveCare = '20261212000300_intensive_care';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -280,5 +281,36 @@ test('theatre migration preserves legacy visits and protects perioperative entri
   assert.throws(() => db.exec("UPDATE TheatreEvent SET details = '{\"changed\":true}'"), /append-only/);
   assert.throws(() => db.exec('DELETE FROM TheatreEvent'), /append-only/);
   assert.throws(() => db.exec('UPDATE TheatreCase SET patientId = 2'), /encounter is immutable/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('ICU migration preserves ward occupancy and keeps a single open ICU admission per stay', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, theatre);
+  db.exec(`
+    INSERT INTO Patient (id) VALUES (1);
+    INSERT INTO CareWard (id, name, kind) VALUES (1, 'Synthetic ward', 'INPATIENT');
+    INSERT INTO CareBed (id, wardId, label) VALUES (1, 1, 'A');
+    INSERT INTO CareStay (id, patientId, source, arrivalReason) VALUES (1, 1, 'DIRECT', 'Sample');
+    INSERT INTO CareOccupancy (bedId, stayId) VALUES (1, 1);
+  `);
+  const before = db.prepare('SELECT * FROM CareOccupancy').all();
+  applyThrough(db, intensiveCare, intensiveCare);
+  assert.deepEqual(db.prepare('SELECT * FROM CareOccupancy').all(), before);
+  db.exec('INSERT INTO IcuEpisode (id, stayId) VALUES (1, 1)');
+  assert.throws(() => db.exec('INSERT INTO IcuEpisode (stayId) VALUES (1)'), /UNIQUE constraint failed/);
+  assert.throws(() => db.exec('UPDATE IcuEpisode SET endedAt = CURRENT_TIMESTAMP WHERE id = 1'), /CHECK constraint failed/);
+  db.exec(`
+    UPDATE IcuEpisode SET endedAt = CURRENT_TIMESTAMP, disposition = 'STEP_DOWN' WHERE id = 1;
+    INSERT INTO IcuEpisode (id, stayId) VALUES (2, 1);
+    INSERT INTO IcuObservation (id, episodeId, observedAt, actorId, actorName, measurements, escalation, requestKey)
+    VALUES (1, 2, CURRENT_TIMESTAMP, 'nurse', 'Sample nurse', '{}', 'Sample escalation', 'fixture');
+    INSERT INTO IcuAcknowledgement (observationId, actorId, actorName, note)
+    VALUES (1, 'doctor', 'Sample doctor', 'Sample acknowledgement');
+  `);
+  assert.throws(() => db.exec("UPDATE IcuObservation SET notes = 'Changed'"), /append-only/);
+  assert.throws(() => db.exec('DELETE FROM IcuAcknowledgement'), /append-only/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM IcuEpisode WHERE endedAt IS NULL').get().n, 1);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

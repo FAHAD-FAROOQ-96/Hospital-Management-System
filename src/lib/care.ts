@@ -10,7 +10,7 @@ export const activeCare = ['WAITING', 'TRIAGED', 'IN_TREATMENT', 'ADMITTED'];
 export type CareActor = { id: string; name: string; role?: string | null };
 const id = z.number().int().positive();
 const note = z.string().trim().min(1).max(5000);
-const wardKind = z.enum(['EMERGENCY', 'INPATIENT']);
+const wardKind = z.enum(['EMERGENCY', 'INPATIENT', 'ICU']);
 export const intakeSchema = z.object({ patientId: id, doctorId: id.optional(), source: z.enum(['EMERGENCY', 'DIRECT']), reason: note });
 export const bedChangeSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('ward'), name: z.string().trim().min(1).max(100), kind: wardKind }),
@@ -30,6 +30,7 @@ export const careChangeSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('treat'), bedId: id.optional(), note }),
   z.object({ action: z.literal('admit'), bedId: id, note }),
   z.object({ action: z.literal('transfer'), bedId: id, note }),
+  z.object({ action: z.enum(['icu-admit', 'icu-transfer', 'icu-stepdown']), bedId: id, note, handoff: note }),
   z.object({ action: z.literal('observe'), note, observations }),
   z.object({ action: z.literal('handover'), note }),
   z.object({ action: z.literal('discharge'), disposition: z.enum(['DISCHARGED', 'REFERRED']), note, instructions: note }),
@@ -53,6 +54,7 @@ export function canSeeClinical(actor: CareActor) {
 const access: Record<z.infer<typeof careChangeSchema>['action'], readonly string[]> = {
   assign: [...careManagers, 'RECEPTIONIST', 'NURSE'], triage: ['DOCTOR', 'NURSE'],
   treat: ['DOCTOR'], admit: ['DOCTOR'], transfer: [...careManagers, 'DOCTOR', 'NURSE'],
+  'icu-admit': ['DOCTOR'], 'icu-transfer': ['DOCTOR', 'NURSE'], 'icu-stepdown': ['DOCTOR'],
   observe: ['DOCTOR', 'NURSE'], handover: ['NURSE', 'DOCTOR'], discharge: ['DOCTOR'],
   left: [...careManagers, 'RECEPTIONIST', 'NURSE', 'DOCTOR'],
 };
@@ -81,7 +83,7 @@ export async function openCareStay(actor: CareActor, input: z.infer<typeof intak
   });
 }
 
-async function placeBed(tx: Prisma.TransactionClient, stayId: number, bedId: number, kind: 'EMERGENCY' | 'INPATIENT') {
+async function placeBed(tx: Prisma.TransactionClient, stayId: number, bedId: number, kind: z.infer<typeof wardKind>) {
   const bed = await tx.careBed.findUnique({ where: { id: bedId }, include: { ward: true, occupancy: true } });
   if (!bed || !bed.enabled || bed.ward.kind !== kind) throw new OutpatientError('Choose an enabled bed in the correct ward type.');
   if (bed.occupancy) throw new OutpatientError('This bed is already occupied.');
@@ -101,6 +103,7 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
       throw new OutpatientError('Resolve the linked theatre case before closing this care episode.');
     }
     const from = stay.occupancy ? `${stay.occupancy.bed.ward.name} · ${stay.occupancy.bed.label}` : null;
+    const inIcu = stay.occupancy?.bed.ward.kind === 'ICU';
     const data: Prisma.CareStayUncheckedUpdateInput = {};
     let details: object | undefined;
     function requireStatus(...allowed: string[]) {
@@ -108,6 +111,7 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
     }
     switch (input.action) {
       case 'assign':
+        if (inIcu && !careManagers.some(role => actor.role === role)) throw new OutpatientError('An administrator must change the ICU attending doctor.', 403);
         await verifyDoctor(tx, input.doctorId);
         data.doctorId = input.doctorId;
         details = { fromDoctorId: stay.doctorId, toDoctorId: input.doctorId };
@@ -131,8 +135,34 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
         break;
       case 'transfer':
         requireStatus('ADMITTED', 'IN_TREATMENT');
+        if (inIcu) throw new OutpatientError('Use an ICU transfer or step-down action.');
         details = { from, to: await placeBed(tx, id, input.bedId, stay.status === 'ADMITTED' ? 'INPATIENT' : 'EMERGENCY') };
         break;
+      case 'icu-admit': {
+        requireStatus(stay.source === 'DIRECT' ? 'WAITING' : 'IN_TREATMENT', 'ADMITTED');
+        if (inIcu || await tx.icuEpisode.findFirst({ where: { stayId: id, endedAt: null }, select: { id: true } })) {
+          throw new OutpatientError('This patient is already admitted to the ICU.');
+        }
+        const to = await placeBed(tx, id, input.bedId, 'ICU');
+        const now = new Date();
+        const episode = await tx.icuEpisode.create({ data: { stayId: id, startedAt: now } });
+        data.status = 'ADMITTED';
+        if (!stay.admittedAt) data.admittedAt = now;
+        details = { from, to, handoff: input.handoff, icuEpisodeId: episode.id };
+        break;
+      }
+      case 'icu-transfer':
+      case 'icu-stepdown': {
+        requireStatus('ADMITTED');
+        if (!inIcu) throw new OutpatientError('This action requires a current ICU bed.');
+        const episode = await tx.icuEpisode.findFirst({ where: { stayId: id, endedAt: null }, select: { id: true } });
+        if (!episode) throw new OutpatientError('No active ICU episode was found.');
+        const stepdown = input.action === 'icu-stepdown';
+        const to = await placeBed(tx, id, input.bedId, stepdown ? 'INPATIENT' : 'ICU');
+        if (stepdown) await tx.icuEpisode.update({ where: { id: episode.id }, data: { endedAt: new Date(), disposition: 'STEP_DOWN' } });
+        details = { from, to, handoff: input.handoff, icuEpisodeId: episode.id };
+        break;
+      }
       case 'observe':
         requireStatus('TRIAGED', 'IN_TREATMENT', 'ADMITTED');
         details = { observations: input.observations };
@@ -147,6 +177,8 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
         }
         data.status = input.disposition;
         data.endedAt = new Date();
+        if (inIcu) await tx.icuEpisode.updateMany({ where: { stayId: id, endedAt: null },
+          data: { endedAt: data.endedAt, disposition: input.disposition } });
         details = { from, disposition: input.disposition, instructions: input.instructions };
         break;
       case 'left':
@@ -158,7 +190,7 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
     }
     if (data.endedAt) await tx.careOccupancy.deleteMany({ where: { stayId: id } });
     if (Object.keys(data).length) await tx.careStay.update({ where: { id }, data });
-    await record(tx, id, actor, input.action.toUpperCase(), 'note' in input ? input.note : undefined, details);
+    await record(tx, id, actor, input.action.toUpperCase().replaceAll('-', '_'), 'note' in input ? input.note : undefined, details);
     return tx.careStay.findUniqueOrThrow({ where: { id }, include: careOverview });
   });
 }

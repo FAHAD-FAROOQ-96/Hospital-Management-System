@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { careJson, careTime, input, panel, patientLabel, primary, statusLabel, type Board, type Patient } from './care-ui';
 
-const tabs = [['emergency', 'Emergency queue'], ['inpatient', 'Inpatients'], ['beds', 'Ward and bed board'], ['closed', 'Closed episodes']] as const;
+const tabs = [['emergency', 'Emergency queue'], ['inpatient', 'Inpatients'], ['icu', 'ICU board'], ['beds', 'Ward and bed board'], ['closed', 'Closed episodes']] as const;
 type Tab = typeof tabs[number][0];
 
-export default function CareBoard({ role, initialPatientId }: { role: string; initialPatientId?: number }) {
+export default function CareBoard({ role, initialPatientId, initialIcu }: { role: string; initialPatientId?: number; initialIcu?: boolean }) {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>('emergency');
+  const [tab, setTab] = useState<Tab>(initialIcu ? 'icu' : 'emergency');
   const [board, setBoard] = useState<Board | null>(null);
   const [patients, setPatients] = useState<Patient[] | null>(null);
   const [selected, setSelected] = useState<Patient | null>(null);
@@ -50,7 +50,10 @@ export default function CareBoard({ role, initialPatientId }: { role: string; in
   }
 
   const stays = (board?.stays ?? []).filter(stay => closed ? !!stay && ['DISCHARGED', 'REFERRED', 'LEFT'].includes(stay.status)
-    : tab === 'inpatient' ? stay.status === 'ADMITTED' || stay.source === 'DIRECT' && stay.status === 'WAITING' : stay.source === 'EMERGENCY' && ['WAITING', 'TRIAGED', 'IN_TREATMENT'].includes(stay.status));
+    : tab === 'icu' ? stay.status === 'ADMITTED' && stay.occupancy?.bed.ward.kind === 'ICU'
+      : tab === 'inpatient' ? (stay.status === 'ADMITTED' && stay.occupancy?.bed.ward.kind !== 'ICU') || stay.source === 'DIRECT' && stay.status === 'WAITING'
+        : stay.source === 'EMERGENCY' && ['WAITING', 'TRIAGED', 'IN_TREATMENT'].includes(stay.status));
+  const icuWards = board?.wards.filter(ward => ward.kind === 'ICU') ?? [];
   if (tab === 'emergency') stays.sort((a, b) => (a.priority ?? 6) - (b.priority ?? 6) || a.arrivedAt.localeCompare(b.arrivedAt));
 
   return <main className="mx-auto max-w-6xl space-y-5 p-6 text-gray-900">
@@ -61,7 +64,14 @@ export default function CareBoard({ role, initialPatientId }: { role: string; in
     </header>
     <nav aria-label="Care views" className="flex flex-wrap gap-2">{tabs.map(([value, label]) => <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)} className={`rounded border px-3 py-2 ${tab === value ? 'bg-blue-700 text-white' : 'bg-white'}`}>{label}</button>)}</nav>
     {error && <p role="alert" className="rounded bg-red-50 p-3 text-red-900">{error}</p>}
-    {canIntake && tab !== 'beds' && !closed && <section className={panel}>
+    {tab === 'icu' && <section className={panel}><h2 className="font-semibold">ICU capacity</h2>
+      {icuWards.length > 0 ? <ul className="space-y-1">{icuWards.map(ward => <li key={ward.id}><strong>{ward.name}</strong>
+        {' · '}{ward.beds.filter(bed => bed.enabled && !bed.occupancy).length} available
+        {' · '}{ward.beds.filter(bed => bed.occupancy).length} occupied
+        {' · '}{ward.beds.filter(bed => !bed.enabled).length} out of service</li>)}</ul> : <p>No ICU wards configured.</p>}
+      <button className="text-blue-700 underline" type="button" onClick={() => setTab('beds')}>View ICU beds on the ward board</button>
+    </section>}
+    {canIntake && tab !== 'icu' && tab !== 'beds' && !closed && <section className={panel}>
       <div className="flex flex-wrap items-center justify-between"><h2 className="font-semibold">Open a care episode</h2>{role !== 'NURSE' && <Link href="/registry" className="text-blue-700 underline">Patient registry</Link>}</div>
       <form className="flex items-end gap-2" onSubmit={event => { event.preventDefault(); const q = String(new FormData(event.currentTarget).get('q')); void run(async () => setPatients(await careJson<Patient[]>(`/api/care/patients?q=${encodeURIComponent(q)}`))); }}>
         <label className="flex-1">Name, phone, or patient number<input name="q" required className={input} /></label><button className={primary} disabled={busy}>Find patient</button>
@@ -81,8 +91,8 @@ export default function CareBoard({ role, initialPatientId }: { role: string; in
       </form>}
     </section>}
     {tab === 'beds' ? <div className="space-y-4">
-      {manage && <form className={panel} onSubmit={event => configure(event, form => ({ action: 'ward', name: form.get('name'), kind: form.get('kind') }))}><h2 className="font-semibold">Add ward or treatment area</h2><div className="grid gap-3 sm:grid-cols-2"><label>Name<input name="name" className={input} required maxLength={100} /></label><label>Type<select name="kind" className={input}><option value="INPATIENT">Inpatient ward</option><option value="EMERGENCY">Emergency treatment area</option></select></label></div><button disabled={busy} className={primary}>Add ward</button></form>}
-      {board?.wards.map(ward => <section className={panel} key={ward.id}><h2 className="font-semibold">{ward.name} · {statusLabel(ward.kind)}</h2>
+      {manage && <form className={panel} onSubmit={event => configure(event, form => ({ action: 'ward', name: form.get('name'), kind: form.get('kind') }))}><h2 className="font-semibold">Add ward or treatment area</h2><div className="grid gap-3 sm:grid-cols-2"><label>Name<input name="name" className={input} required maxLength={100} /></label><label>Type<select name="kind" className={input}><option value="INPATIENT">Inpatient ward</option><option value="EMERGENCY">Emergency treatment area</option><option value="ICU">Intensive care unit (ICU)</option></select></label></div><button disabled={busy} className={primary}>Add ward</button></form>}
+      {board?.wards.map(ward => <section className={panel} key={ward.id}><h2 className="font-semibold">{ward.name} · {ward.kind === 'ICU' ? 'ICU' : statusLabel(ward.kind)}</h2>
         <div className="grid gap-2 sm:grid-cols-3">{ward.beds.map(bed => <div key={bed.id} className={`rounded border p-3 ${bed.occupancy ? 'bg-amber-50' : bed.enabled ? 'bg-green-50' : 'bg-gray-100'}`}><strong>{bed.label}</strong><p>{bed.occupancy ? 'Occupied' : bed.enabled ? 'Available' : 'Out of service'}</p>
           {manage && !bed.occupancy && <button disabled={busy} type="button" className="text-blue-700 underline" onClick={() => void run(async () => { await careJson('/api/care/beds', 'POST', { action: 'availability', bedId: bed.id, enabled: !bed.enabled }); refresh(value => value + 1); })}>{bed.enabled ? 'Take out of service' : 'Make available'}</button>}
         </div>)}</div>

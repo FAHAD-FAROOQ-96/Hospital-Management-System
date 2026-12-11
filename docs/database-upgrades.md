@@ -36,3 +36,5 @@ The outpatient clinical records migration adds tables linked to existing patient
 The lab safeguards and batch-stock migration adds tables for specimen IDs, report corrections, critical alerts, and lot allocations. Existing lab reports, stock counts, and movement history remain in place. Before dispensing historical unverified stock, record its verified lot and expiry in Pharmacy. Verification reclassifies existing units without increasing stock.
 
 The operating theatre migration adds rooms, case bookings, and append-only perioperative entries. Existing patients, appointments, and stays retain their IDs and history. Configure rooms and assign active staff before booking cases.
+
+The intensive care migration adds ICU admissions, observations, and acknowledgements. Existing wards, beds, and occupancy remain in place. Administrators can configure ICU wards and beds after the upgrade.

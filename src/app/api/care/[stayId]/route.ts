@@ -13,7 +13,7 @@ export async function GET(_request: Request, { params }: Params) {
   if (!Number.isSafeInteger(id) || id < 1) return NextResponse.json({ error: 'Invalid care episode.' }, { status: 400 });
   const clinical = canSeeClinical(user);
   const stay = await prisma.careStay.findUnique({ where: { id, AND: [doctorScope(user)] }, include: {
-    ...careOverview, events: { where: clinical ? undefined : { kind: { in: ['ARRIVAL', 'ASSIGN', 'ADMIT', 'TRANSFER', 'DISCHARGE', 'LEFT'] } }, orderBy: { id: 'asc' } },
+    ...careOverview, events: { where: clinical ? undefined : { kind: { in: ['ARRIVAL', 'ASSIGN', 'ADMIT', 'TRANSFER', 'ICU_ADMIT', 'ICU_TRANSFER', 'ICU_STEPDOWN', 'DISCHARGE', 'LEFT'] } }, orderBy: { id: 'asc' } },
   } });
   if (!stay) return NextResponse.json({ error: 'Care episode not found.' }, { status: 404 });
   return NextResponse.json(clinical ? stay : { ...stay, arrivalReason: null, events: stay.events.map(event => ({ ...event, note: null, data: null })) });
