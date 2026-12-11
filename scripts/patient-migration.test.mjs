@@ -14,6 +14,7 @@ const financialAdjustments = '20261211000400_inpatient_medication_and_refunds';
 const diagnostics = '20261211000500_diagnostics_and_payer_billing';
 const clinicalRecords = '20261211000600_outpatient_clinical_records';
 const labAndBatches = '20261212000100_specimens_report_safety_and_batches';
+const theatre = '20261212000200_operating_theatre';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -250,5 +251,34 @@ test('lab and batch migration preserves physical stock and constrains lot alloca
   db.exec("INSERT INTO MedicineBatch (id, medicineId, lot, expiresOn, onHand) VALUES (1, 1, 'SYNTHETIC', '2099-01-01', 17), (2, 2, 'OTHER', '2099-01-01', 0)");
   assert.throws(() => db.exec("INSERT INTO StockBatchAllocation (movementId, batchId, quantityDelta, bucket) VALUES (1, 2, 1, 'ON_HAND')"), /medicine must match/);
   assert.throws(() => db.exec('UPDATE MedicineBatch SET onHand = -1 WHERE id = 1'), /CHECK constraint failed/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('theatre migration preserves legacy visits and protects perioperative entries', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, labAndBatches);
+  const visit = addVisit(db, '00000001001', null);
+  db.exec(`
+    INSERT INTO Patient (id) VALUES (1), (2);
+    INSERT INTO Doctor (id, name) VALUES (1, 'Synthetic surgeon');
+    INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt) VALUES
+      ('nurse', 'Synthetic nurse', 'phase10@example.test', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+    UPDATE Appointment SET patientId = 1, notes = 'Legacy booking note' WHERE id = ${visit};
+  `);
+  const before = db.prepare('SELECT * FROM Appointment WHERE id = ?').get(visit);
+  applyThrough(db, theatre, theatre);
+  assert.deepEqual(db.prepare('SELECT * FROM Appointment WHERE id = ?').get(visit), before);
+  db.exec("INSERT INTO OperatingTheatre (id, name) VALUES (1, 'Synthetic theatre')");
+  const booking = db.prepare(`
+    INSERT INTO TheatreCase (theatreId, patientId, appointmentId, surgeonId, nurseId, procedure, priority, startsAt, endsAt)
+    VALUES (1, ?, ?, 1, 'nurse', 'Synthetic case', 'ELECTIVE', 10, 20)
+  `);
+  assert.throws(() => booking.run(2, visit), /must match the encounter patient/);
+  const booked = booking.run(1, visit).lastInsertRowid;
+  db.prepare("INSERT INTO TheatreEvent (caseId, kind, actorId, actorName, details) VALUES (?, 'HANDOFF', 'nurse', 'Synthetic nurse', '{}')").run(booked);
+  assert.throws(() => db.exec("UPDATE TheatreEvent SET details = '{\"changed\":true}'"), /append-only/);
+  assert.throws(() => db.exec('DELETE FROM TheatreEvent'), /append-only/);
+  assert.throws(() => db.exec('UPDATE TheatreCase SET patientId = 2'), /encounter is immutable/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

@@ -5,6 +5,7 @@ import prisma from '@/lib/dbConnect';
 import { authorizeRoleApi } from '@/lib/server-auth';
 import { appointmentReaderRoles, appointmentReadScope } from '@/lib/record-access';
 import { hospitalDate } from '@/modules/appointment/calendar';
+import { openTheatreStatuses } from '@/lib/theatre';
 import { reserveSchedule, scheduleSchema, SchedulingError } from '@/modules/appointment/scheduling';
 
 const actions = z.discriminatedUnion('action', [
@@ -36,6 +37,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ap
       }
       if (action.action === 'check-in' && visit.appointmentDate && visit.appointmentDate.toISOString().slice(0, 10) !== hospitalDate()) {
         throw new SchedulingError('Check-in is available on the appointment date.');
+      }
+      if (action.action === 'cancel' && await tx.theatreCase.count({ where: { appointmentId: id, status: { in: openTheatreStatuses } } })) {
+        throw new SchedulingError('Resolve the linked theatre case before cancelling this appointment.');
       }
 
       let data: Prisma.AppointmentUncheckedUpdateInput = {};

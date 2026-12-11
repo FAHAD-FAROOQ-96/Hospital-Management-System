@@ -82,6 +82,7 @@ export default function StayPanel({ id, role }: { id: number; role: string }) {
         {role !== 'RECEPTIONIST' && ['DISCHARGED', 'REFERRED'].includes(stay.status) && <Link className="text-blue-700 underline" href={`/care/${id}/discharge`}>View discharge summary</Link>}
         {stay.admittedAt && <nav className="flex gap-3 text-blue-700 underline">
           {role !== 'RECEPTIONIST' && <Link href={`/care/${id}/medications`}>Medication chart</Link>}
+          {role !== 'RECEPTIONIST' && <Link href={`/theatre?stayId=${id}`}>Theatre cases</Link>}
           {ops && <Link href={`/billing?stayId=${id}`}>Inpatient billing</Link>}
           {role === 'DOCTOR' && <Link href={`/radiology?stayId=${id}`}>Order imaging</Link>}
         </nav>}

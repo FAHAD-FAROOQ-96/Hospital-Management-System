@@ -67,6 +67,7 @@ export default async function AppointmentPatientPage(props: {
               <div className="mt-2 flex flex-wrap gap-4 text-blue-700 underline">
                 {appointment.patientId && <Link href={`/outpatient/encounters/${appointmentId}`}>Clinical record</Link>}
                 <Link href={`/radiology?appointmentId=${appointmentId}`}>Order imaging</Link>
+                <Link href={`/theatre?appointmentId=${appointmentId}`}>Theatre cases</Link>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-600 dark:text-gray-400">
                 <div className="flex items-center gap-1.5">

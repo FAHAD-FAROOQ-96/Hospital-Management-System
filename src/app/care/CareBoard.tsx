@@ -56,6 +56,7 @@ export default function CareBoard({ role, initialPatientId }: { role: string; in
   return <main className="mx-auto max-w-6xl space-y-5 p-6 text-gray-900">
     <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold">Emergency and inpatient care</h1>
       {role === 'NURSE' && <Link href="/outpatient/vitals" className="text-blue-700 underline">Outpatient vitals queue</Link>}
+      {role !== 'RECEPTIONIST' && <Link href="/theatre" className="text-blue-700 underline">Operating theatre</Link>}
       <button className="rounded border px-3 py-2" type="button" onClick={() => refresh(value => value + 1)}>Refresh</button>
     </header>
     <nav aria-label="Care views" className="flex flex-wrap gap-2">{tabs.map(([value, label]) => <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)} className={`rounded border px-3 py-2 ${tab === value ? 'bg-blue-700 text-white' : 'bg-white'}`}>{label}</button>)}</nav>

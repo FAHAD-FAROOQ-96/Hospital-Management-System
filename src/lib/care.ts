@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/dbConnect';
 import { OutpatientError } from '@/lib/outpatient-errors';
+import { openTheatreStatuses } from '@/lib/theatre';
 
 export const careRoles = ['ADMIN', 'SUPER_ADMIN', 'RECEPTIONIST', 'NURSE', 'DOCTOR'] as const;
 export const careManagers = ['ADMIN', 'SUPER_ADMIN'] as const;
@@ -95,6 +96,10 @@ export async function changeCareStay(id: number, actor: CareActor, input: z.infe
     const stay = await tx.careStay.findUnique({ where: { id, AND: [doctorScope(actor)] }, include: careOverview });
     if (!stay) throw new OutpatientError('Care episode not found.', 404);
     if (stay.endedAt) throw new OutpatientError('This care episode is closed.');
+    if (['discharge', 'left'].includes(input.action) &&
+        await tx.theatreCase.count({ where: { careStayId: id, status: { in: openTheatreStatuses } } })) {
+      throw new OutpatientError('Resolve the linked theatre case before closing this care episode.');
+    }
     const from = stay.occupancy ? `${stay.occupancy.bed.ward.name} · ${stay.occupancy.bed.label}` : null;
     const data: Prisma.CareStayUncheckedUpdateInput = {};
     let details: object | undefined;

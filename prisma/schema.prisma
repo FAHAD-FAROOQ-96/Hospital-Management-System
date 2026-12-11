@@ -91,6 +91,7 @@ model Appointment {
   encounterNote    OutpatientNote?
   recordedAllergies PatientAllergy[]
   resolvedAllergies PatientAllergyResolution[]
+  theatreCases      TheatreCase[]
 
   @@index([phone])
   @@index([appointmentType])
@@ -118,6 +119,8 @@ model Doctor {
   availability     DoctorAvailability[]
   careStays        CareStay[]
   imagingOrders    ImagingOrder[]
+  theatreSurgeries TheatreCase[] @relation("TheatreSurgeon")
+  theatreAnaesthesia TheatreCase[] @relation("TheatreAnaesthetist")
 }
 
 model Patient {
@@ -139,6 +142,7 @@ model Patient {
   portalInvite     PatientPortalInvite?
   payerCoverages   PayerCoverage[]
   allergies        PatientAllergy[]
+  theatreCases     TheatreCase[]
 
   @@index([phone])
 }
@@ -523,6 +527,7 @@ model User {
   doctor               Doctor?
   enteredLabResults    TestResultValue[]
   createdAppointments  Appointment[]
+  theatreNursing       TheatreCase[]
 
   @@map("user")
 }
@@ -879,10 +884,67 @@ model CareStay {
   charges            InpatientCharge[]
   invoices           Invoice[]
   imagingOrders      ImagingOrder[]
+  theatreCases       TheatreCase[]
 
   @@index([patientId, arrivedAt])
   @@index([doctorId, status])
   @@index([source, status])
+}
+
+model OperatingTheatre {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  enabled   Boolean  @default(true)
+  cases     TheatreCase[]
+}
+
+model TheatreCase {
+  id             Int      @id @default(autoincrement())
+  theatreId      Int
+  patientId      Int
+  appointmentId  Int?
+  careStayId     Int?
+  surgeonId      Int
+  anaesthetistId Int?
+  nurseId        String
+  procedure      String
+  priority       String
+  startsAt       DateTime
+  endsAt         DateTime
+  status         String   @default("SCHEDULED")
+  createdAt      DateTime @default(now())
+  startedAt      DateTime?
+  recoveryAt     DateTime?
+  completedAt    DateTime?
+  theatre        OperatingTheatre @relation(fields: [theatreId], references: [id], onDelete: Restrict)
+  patient        Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  appointment    Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  careStay       CareStay? @relation(fields: [careStayId], references: [id], onDelete: Restrict)
+  surgeon        Doctor @relation("TheatreSurgeon", fields: [surgeonId], references: [id], onDelete: Restrict)
+  anaesthetist   Doctor? @relation("TheatreAnaesthetist", fields: [anaesthetistId], references: [id], onDelete: Restrict)
+  nurse          User @relation(fields: [nurseId], references: [id], onDelete: Restrict)
+  events         TheatreEvent[]
+
+  @@index([theatreId, startsAt])
+  @@index([patientId, startsAt])
+  @@index([surgeonId, startsAt])
+  @@index([anaesthetistId, startsAt])
+  @@index([nurseId, startsAt])
+  @@index([appointmentId, status])
+  @@index([careStayId, status])
+}
+
+model TheatreEvent {
+  id         Int      @id @default(autoincrement())
+  caseId     Int
+  kind       String
+  actorId    String
+  actorName  String
+  recordedAt DateTime @default(now())
+  details    String
+  case       TheatreCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, id])
 }
 
 model InpatientDose {

@@ -34,3 +34,5 @@ The diagnostics and payer billing migration adds imaging, external lab, and paye
 The outpatient clinical records migration adds tables linked to existing patients and appointments. Historical bookings and notes remain in place. The new chart starts empty until authorized staff record vitals, allergies, and encounter notes. SQLite triggers protect signed notes and amendments.
 
 The lab safeguards and batch-stock migration adds tables for specimen IDs, report corrections, critical alerts, and lot allocations. Existing lab reports, stock counts, and movement history remain in place. Before dispensing historical unverified stock, record its verified lot and expiry in Pharmacy. Verification reclassifies existing units without increasing stock.
+
+The operating theatre migration adds rooms, case bookings, and append-only perioperative entries. Existing patients, appointments, and stays retain their IDs and history. Configure rooms and assign active staff before booking cases.

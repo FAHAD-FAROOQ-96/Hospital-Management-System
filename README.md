@@ -15,6 +15,7 @@ A single-hospital management application for reception, clinicians, laboratory s
 | Pharmacy | Batch and expiry tracking, earliest-expiry-first dispensing, stock movements, quarantine, disposal, and returns |
 | Billing | Itemized outpatient and inpatient invoices, insurance and corporate coverage, payer claims and remittances, partial payments, credited stock returns, refunds, printable receipts, and net collections |
 | Emergency and inpatient | Triage, admissions, ward and bed board, transfers, nursing observations and handovers, medication orders and administration charting, and printable discharge summaries |
+| Operating theatre | Room and team scheduling, pre-operative checks, anaesthesia and operative records, recovery handoff, and signed addenda |
 | Hospital operations | Suppliers, purchase orders, partial deliveries, staff rosters, incident review, and management reports |
 | Patient portal | One-time enrollment with staff identity verification, followed by access to the linked patient's own records |
 
@@ -91,3 +92,9 @@ Staff handle study storage, specimen shipment, partner communications, payer sub
 - Collect or dispatch a specimen using its existing unique label or let HMS generate a specimen ID. Lab staff can publish a correction from a released report. The current version appears in the clinician and patient views. The staff report keeps earlier versions and correction reasons. Lab staff flag critical results in HMS after following their communication procedure. The ordering doctor acknowledges them from the **Outstanding critical results** queue.
 - Open **Batches and expiry** in Pharmacy to receive stock, verify existing stock against its packaging, inspect lot balances, and record disposal. Purchase receipts can include a lot and expiry for each received line. Legacy quantities and receipts without verified lot details remain in unverified stock. Both outpatient dispensing and inpatient administration use verified, unexpired lots in earliest-expiry order.
 - Select the original lot when returning a tracked dispense. Returns go into quarantine and any invoice credit uses the original price. Quarantined and expired units stay part of physical stock until disposal.
+
+## Operating theatre
+
+- Administrators configure rooms and book cases in Pakistan time against an existing outpatient appointment or active inpatient admission. The theatre schedule prevents overlapping bookings for a room, patient, or assigned staff member. Administrators can reschedule a case before preparation and cancel it before the procedure starts.
+- The assigned nurse records identity, procedure and site verification, and the consent record reference. The assigned anaesthetist, when included on the case, signs the assessment and the anaesthesia record. The lead surgeon records the start and signs the operative record. Nursing can record intraoperative observations and completes the case by recording the recovery handoff.
+- Clinical entries retain the authenticated author and timestamp. Later changes use signed addenda. An open theatre case must be resolved before cancelling its linked appointment or closing its inpatient admission.
