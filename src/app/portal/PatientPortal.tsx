@@ -18,7 +18,7 @@ export default function PatientPortal() {
   const { data, error, busy, run } = useWorkspace<PortalData>('/api/portal');
   const [tab, setTab] = useState<typeof sections[number]>('Appointments');
   const patient = data?.patient;
-  return <>{error && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{error}</p>}
+  return <>{!data && !error && <p role="status" className={panel}>Loading your portal…</p>}{error && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{error}</p>}
     {data && !patient && <form className={panel} onSubmit={event => { event.preventDefault(); const code = new FormData(event.currentTarget).get('code'); void run({ action: 'claim', code }, 'Portal access activated.'); }}>
       <h2 className="font-semibold">Activate your portal access</h2><p>Ask the hospital for a one-time enrollment code after verifying your identity.</p>
       <label>Enrollment code<input className={input} name="code" required maxLength={40} autoComplete="one-time-code" spellCheck={false} /></label><button className={button} disabled={busy}>Activate access</button>

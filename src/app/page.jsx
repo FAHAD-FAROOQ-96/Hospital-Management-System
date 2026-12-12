@@ -19,7 +19,7 @@ export default async function HomePage() {
         {session ? <><div className="hms-home-actions"><Link className="hms-primary" href={workspacePath(role)}>Open workspace <span aria-hidden="true">↗</span></Link><LogoutButton className="hms-signout" /></div>
           {staff && <nav className="hms-home-links" aria-label="Staff links"><Link href="/facilities">Facilities</Link><Link href="/operations/roster">Staff roster</Link><Link href="/operations/incidents">Report an incident</Link>{role === 'NURSE' && <Link href="/outpatient/vitals">Outpatient vitals</Link>}</nav>}</> :
           <div className="hms-home-actions"><Link href="/login" className="hms-primary">Sign in <span aria-hidden="true">↗</span></Link>
-          {process.env.HMS_DEMO_MODE !== '1' && <Link href="/signup" className="hms-text-link">Create an account</Link>}</div>}
+          <Link href="/signup" className="hms-text-link">Create an account</Link></div>}
       </section>
       <div className="hms-home-photo" role="img" aria-label="Sunlit hospital corridor" />
     </div>

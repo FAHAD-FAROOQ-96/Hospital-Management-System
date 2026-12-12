@@ -121,9 +121,19 @@ async function exercise(db) {
   const portal = (await request('/api/portal', 200, { cookie: patientAccount })).data;
   assert.equal(portal.patient.lastName, 'Patient');
 
+  const registrationEmail = 'portal-' + randomUUID() + '@hms.example.test';
+  await request('/api/auth/sign-up/email', 400, { body: { name: 'Demo Registration', email: 'portal@example.com', password } });
+  const newPortal = await request('/api/auth/sign-up/email', 200, { body: { name: 'Demo Registration', email: registrationEmail, password } });
+  assert(newPortal.cookie);
+  assert.equal((await request('/api/portal', 200, { cookie: newPortal.cookie })).data.patient, null);
+  await request('/super-admin/dashboard', 307, { cookie: newPortal.cookie });
+
   const fixture = { firstName: 'Synthetic', lastName: 'Deployment check', phone: '00000000001',
     gender: 'OTHER', cnic: '', location: '', dateOfBirth: '1995-01-02' };
   const patient = (await request('/api/patient/registry', 201, { cookie: reception, body: fixture })).data;
+  const enrollment = (await request('/api/portal', 200, { cookie: admin, body: { action: 'issue', patientId: patient.id, email: registrationEmail } })).data;
+  await request('/api/portal', 200, { cookie: newPortal.cookie, body: { action: 'claim', code: enrollment.code } });
+  assert.equal((await request('/api/portal', 200, { cookie: newPortal.cookie })).data.patient.id, patient.id);
   const practitioner = await db.doctor.findUniqueOrThrow({ where: { userId: demoId('doctor') } });
   const today = day(new Date());
   const tomorrow = day(new Date(Date.now() + 86_400_000));

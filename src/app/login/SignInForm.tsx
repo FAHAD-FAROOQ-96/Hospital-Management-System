@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { signIn } from '@/lib/auth-client';
 import { workspacePath } from '@/lib/workspace-links';
 
-export default function SignInForm({ registrationOpen }: { registrationOpen: boolean }) {
+export default function SignInForm() {
   const router = useRouter();
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState('');
@@ -42,6 +42,6 @@ export default function SignInForm({ registrationOpen }: { registrationOpen: boo
     </div>
     {error && <p className="hms-form-error" role="alert">{error}</p>}
     <button type="submit" className="hms-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-    {registrationOpen && <p>New to the patient portal? <Link href="/signup">Create an account</Link></p>}
+    <p>New to the patient portal? <Link href="/signup">Create an account</Link></p>
   </form>;
 }

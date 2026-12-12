@@ -38,7 +38,6 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
-    disableSignUp: process.env.HMS_DEMO_MODE === '1',
     revokeSessionsOnPasswordReset: true,
     ...(accountMailer() ? {
       sendResetPassword: async ({ user, url }) => {
@@ -63,6 +62,12 @@ export const auth = betterAuth({
 
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/sign-up/email' && process.env.HMS_DEMO_MODE === '1') {
+        const email = ctx.body?.email;
+        if (typeof email !== 'string' || !/^[a-z0-9][a-z0-9._+-]*@hms[.]example[.]test$/i.test(email)) {
+          throw new APIError('BAD_REQUEST', { message: 'Use a fictional email ending in @hms.example.test for the demo.' });
+        }
+      }
       if (!ctx.path || !adminAccountChanges.has(ctx.path)) return;
       const session = await getSessionFromCtx(ctx);
       if (session?.user.role !== 'ADMIN') return;

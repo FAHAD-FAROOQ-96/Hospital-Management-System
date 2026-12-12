@@ -4,8 +4,8 @@ import { localFacility } from '@/lib/facility-config';
 import { getAllTodayAppointments } from '@/modules/appointment/appointment.queries';
 
 const departments = [
-  { title: 'Patient services', links: [['Patient registry','/registry'], ['Appointments','/appointments'], ['Emergency and inpatient','/care'], ['Portal enrollment','/operations/enrollment']] },
-  { title: 'Diagnostics and treatment', links: [['Laboratory queue','/laboratory/tests'], ['Radiology','/radiology'], ['External lab orders','/external-labs'], ['Operating theatre','/theatre'], ['Blood bank','/blood-bank?view=stock'], ['Maternity','/maternity']] },
+  { title: 'Patient services', links: [['Patient registry','/registry'], ['Appointments','/appointments'], ['Book appointment','/appointments/new'], ['Emergency and inpatient','/care'], ['Portal enrollment','/operations/enrollment']] },
+  { title: 'Diagnostics and treatment', links: [['Laboratory queue','/laboratory/tests'], ['Radiology','/radiology'], ['External lab orders','/external-labs'], ['Operating theatre','/theatre'], ['Blood bank','/blood-bank?view=stock']] },
   { title: 'Finance and inventory', links: [['Billing','/billing'], ['Cashier reconciliation','/billing/cashier'], ['Payer claims','/billing/payers'], ['Pharmacy','/pharmacy'], ['Procurement','/operations/procurement'], ['Supply requests','/operations/requests']] },
   { title: 'Hospital operations', links: [['Facilities','/facilities'], ['Facility reporting','/facilities/reports'], ['Staff roster','/operations/roster'], ['Incidents','/operations/incidents'], ['Record access history','/operations/access-history'], ['Lab catalog linking','/operations/lab-catalog']] },
 ];

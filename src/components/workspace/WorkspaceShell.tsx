@@ -7,8 +7,8 @@ import Brand from './Brand';
 import LogoutButton from '@/components/LogoutButton';
 
 export type NavGroup = { title: string; links: { href: string; title: string }[] };
-export default function WorkspaceShell({ title, name, facility, groups, children }: {
-  title: string; name: string; facility: string; groups: NavGroup[]; children: ReactNode;
+export default function WorkspaceShell({ title, name, facility, groups, children, compact = false }: {
+  title: string; name: string; facility: string; groups: NavGroup[]; children: ReactNode; compact?: boolean;
 }) {
   const path = usePathname();
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase() || 'H';
@@ -20,7 +20,7 @@ export default function WorkspaceShell({ title, name, facility, groups, children
       </Link>)}
     </section>)}</nav>;
   }
-  return <div className="hms-shell">
+  return <div className={compact ? "hms-shell hms-department" : "hms-shell"}>
     <a className="hms-skip" href="#workspace-content">Skip to content</a>
     <aside className="hms-sidebar no-print">
       <Brand /><p className="hms-facility">{facility}</p>
@@ -35,7 +35,7 @@ export default function WorkspaceShell({ title, name, facility, groups, children
         <span className="hms-workspace-title">{title}</span>
         <div className="hms-user"><span aria-hidden="true">{initials}</span><b>{name}</b></div>
       </header>
-      <main id="workspace-content" tabIndex={-1}>{children}</main>
+      {compact ? <div id="workspace-content" tabIndex={-1}>{children}</div> : <main id="workspace-content" tabIndex={-1}>{children}</main>}
     </div>
   </div>;
 }

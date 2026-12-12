@@ -12,7 +12,7 @@ export default function LoginPage() {
       <div className="hms-auth-inner">
         <p className="hms-kicker">{facility.name}</p>
         <h1>Sign in to your account</h1>
-        <SignInForm registrationOpen={process.env.HMS_DEMO_MODE !== '1'} />
+        <SignInForm />
       </div>
     </section>
     <aside className="hms-auth-photo" aria-label="Hospital corridor"><div><p>Hospital Management System</p></div></aside>

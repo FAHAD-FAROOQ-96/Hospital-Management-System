@@ -1,6 +1,6 @@
 # Demo deployment and release verification
 
-The hosted demo uses synthetic records and dedicated demo accounts. Keep its database and authentication secret separate from a hospital installation. Demo mode disables public signup and outbound SMS. Share access privately.
+The hosted demo uses synthetic records and dedicated demo accounts. Keep its database and authentication secret separate from a hospital installation. Demo mode accepts patient signup with a fictional address ending in `@hms.example.test` and disables outbound SMS. New accounts can use a one-time enrollment code to access a specific synthetic patient record. Share the seeded account password privately.
 
 ## Verify a release locally
 
@@ -17,7 +17,7 @@ pnpm build
 node scripts/verify-deployment.mjs
 ```
 
-The verification command makes its own temporary database and starts the production app on a loopback port. It exercises registration, a repeat visit, booking conflict checks, check-in, record permissions, nursing, signed notes, prescriptions, specimen collection, a corrected lab report, partial dispensing, a stock return, invoicing, payment, a refund, receipts, and cashier closeout. It then makes a live SQLite backup, restores a separate file, restarts the app against the restored data, and reads the clinical and billing records again. GitHub runs the same checks on pushes to `main` and pull requests. Verification files use synthetic data and their temporary path is printed when the command finishes.
+The verification command makes its own temporary database and starts the production app on a loopback port. It exercises patient signup and portal enrollment, registration, a repeat visit, booking conflict checks, check-in, record permissions, nursing, signed notes, prescriptions, specimen collection, a corrected lab report, partial dispensing, a stock return, invoicing, payment, a refund, receipts, and cashier closeout. It then makes a live SQLite backup, restores a separate file, restarts the app against the restored data, and reads the clinical and billing records again. GitHub runs the same checks on pushes to `main` and pull requests. Verification files use synthetic data and their temporary path is printed when the command finishes.
 
 ## Deploy to a persistent Linux VM
 

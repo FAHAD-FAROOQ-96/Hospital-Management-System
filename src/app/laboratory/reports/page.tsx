@@ -290,12 +290,12 @@ export default async function LaboratoryReportsPage({
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>📊</div>
           <div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.02em' }}>HMS Financial Reports</div>
+            <h1 style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.02em' }}>Laboratory financial reports</h1>
             <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>{formattedDateRange}</div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Link href="/admin/dashboard" style={{ background: 'rgba(255,255,255,0.06)', color: '#cbd5e1', borderRadius: 8, padding: '6px 14px', fontSize: 12, textDecoration: 'none', border: '1px solid rgba(255,255,255,0.1)', fontWeight: 600 }}>← Dashboard</Link>
+          {user.role !== 'LAB_TECHNICIAN' && <Link href={user.role === 'SUPER_ADMIN' ? '/super-admin/dashboard' : '/admin/dashboard'} style={{ background: 'rgba(255,255,255,0.06)', color: '#cbd5e1', borderRadius: 8, padding: '6px 14px', fontSize: 12, textDecoration: 'none', border: '1px solid rgba(255,255,255,0.1)', fontWeight: 600 }}>← Dashboard</Link>}
           <Link href="/laboratory/tests" style={{ background: 'rgba(255,255,255,0.06)', color: '#cbd5e1', borderRadius: 8, padding: '6px 14px', fontSize: 12, textDecoration: 'none', border: '1px solid rgba(255,255,255,0.1)', fontWeight: 600 }}>← Lab Tests</Link>
         </div>
       </div>

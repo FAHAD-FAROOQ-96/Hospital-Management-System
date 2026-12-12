@@ -183,3 +183,19 @@ body{font-family:var(--font-geist-sans),Arial,sans-serif}
 .hms-patient-portal{width:min(100%,65rem);margin-inline:auto;padding:clamp(1rem,4vw,2.5rem);color:var(--hms-ink);display:grid;gap:1.25rem}
 .hms-patient-portal nav button[aria-pressed="true"]{background:var(--hms-primary);color:#fff}
 @media(prefers-color-scheme:dark){.hms-patient-portal{color:var(--foreground)}}
+
+.hms-department #workspace-content { min-width: 0; }
+.hms-department #workspace-content > main { min-width: 0; }
+.hms-department #workspace-content > main > h1,
+.hms-department #workspace-content > main > header h1 {
+  font-size: clamp(1.6rem, 3vw, 2.5rem);
+  letter-spacing: -.045em;
+  line-height: 1.15;
+}
+.hms-department #workspace-content > main > header { margin-bottom: .6rem; }
+.hms-department #workspace-content > main > nav[aria-label] { row-gap: .5rem; }
+.hms-department #workspace-content :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+@media (max-width: 540px) {
+  .hms-department #workspace-content > main { padding-inline: 1rem; }
+}
+.hms-status-page h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; }
