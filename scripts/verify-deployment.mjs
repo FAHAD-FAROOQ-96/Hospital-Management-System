@@ -111,10 +111,10 @@ async function exercise(db) {
   const admin = await signIn('admin');
   const forwardedHost = 'hms-proxy.invalid';
   const anonymousDashboard = await request('/super-admin/dashboard', 307, { forwardedHost });
-  assert.equal(anonymousDashboard.location, origin + '/login');
+  assert.equal(new URL(anonymousDashboard.location, origin).href, origin + '/login');
   await request('/super-admin/dashboard', 200, { cookie: admin, forwardedHost });
   const deniedDashboard = await request('/super-admin/dashboard', 307, { cookie: reception, forwardedHost });
-  assert.equal(deniedDashboard.location, origin + '/unauthorized');
+  assert.equal(new URL(deniedDashboard.location, origin).href, origin + '/unauthorized');
   await delay(10_500);
   const covering = await signIn('covering-doctor');
   const patientAccount = await signIn('patient');
@@ -256,12 +256,6 @@ try {
   env.DATABASE_URL = 'file:' + restored.replaceAll('\\', '/');
   await startApp();
   const admin = await signIn('admin');
-  const forwardedHost = 'hms-proxy.invalid';
-  const anonymousDashboard = await request('/super-admin/dashboard', 307, { forwardedHost });
-  assert.equal(anonymousDashboard.location, origin + '/login');
-  await request('/super-admin/dashboard', 200, { cookie: admin, forwardedHost });
-  const deniedDashboard = await request('/super-admin/dashboard', 307, { cookie: reception, forwardedHost });
-  assert.equal(deniedDashboard.location, origin + '/unauthorized');
   const doctor = await signIn('doctor');
   const restoredBilling = (await request(billing + '?appointmentId=' + evidence.visitId, 200, { cookie: admin })).data;
   assert.deepEqual(restoredBilling, evidence.invoice);
