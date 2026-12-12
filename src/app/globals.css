@@ -169,6 +169,10 @@ body{font-family:var(--font-geist-sans),Arial,sans-serif}
  .hms-mobile-menu{position:absolute;z-index:20;inset:3.9rem auto auto .35rem;width:min(18rem,calc(100vw - .7rem));max-height:75vh;overflow:auto;border-radius:.75rem;padding:1rem;background:#122d2a;color:#f0f7f0;box-shadow:0 12px 36px #122d2a55}
  .hms-mobile-menu .hms-signout{margin-top:1rem}.hms-user>b{display:none}
 }
+@media(max-width:760px){
+ .hms-home-grid{grid-template-columns:1fr}
+ .hms-home h1{font-size:clamp(2.6rem,11.5vw,5.3rem)}
+}
 @media(max-width:630px){
  .hms-home-grid,.hms-auth,.hms-overview-hero{grid-template-columns:1fr}.hms-home-photo{min-height:16rem;border-bottom-right-radius:3rem}
  .hms-auth{gap:0}.hms-auth-photo{display:none}.hms-auth-inner{padding:3rem 0}
