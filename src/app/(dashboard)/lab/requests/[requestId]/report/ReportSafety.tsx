@@ -3,8 +3,8 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Choice, Field, Narrative, WorkflowForm, WorkflowStatus, field } from '@/app/operations/WorkflowForm';
-import { dateTime, operationsJson, panel } from '@/app/operations/ui';
+import { Choice, Field, Narrative, WorkflowForm, WorkflowStatus, field } from '@/app/(dashboard)/operations/WorkflowForm';
+import { dateTime, operationsJson, panel } from '@/app/(dashboard)/operations/ui';
 import type { getLabReport } from '@/lib/actions/lab-result.actions';
 
 type Report = Awaited<ReturnType<typeof getLabReport>>;

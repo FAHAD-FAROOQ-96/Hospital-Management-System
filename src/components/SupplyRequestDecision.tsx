@@ -2,8 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Choice, Narrative, WorkflowForm, WorkflowStatus, field } from '@/app/operations/WorkflowForm';
-import { operationsJson } from '@/app/operations/ui';
+import { Choice, Narrative, WorkflowForm, WorkflowStatus, field } from '@/app/(dashboard)/operations/WorkflowForm';
+import { operationsJson } from '@/app/(dashboard)/operations/ui';
 
 export default function SupplyRequestDecision({ id, kind, status }: { id: number; kind: 'medicine' | 'test'; status: string }) {
   const router = useRouter();

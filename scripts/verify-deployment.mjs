@@ -109,6 +109,8 @@ async function exercise(db) {
   const lab = await signIn('lab');
   const pharmacy = await signIn('pharmacy');
   const admin = await signIn('admin');
+  const anonymousRegistry = await request('/registry', 307);
+  assert.equal(new URL(anonymousRegistry.location, origin).pathname, '/login');
   const forwardedHost = 'hms-proxy.invalid';
   const anonymousDashboard = await request('/super-admin/dashboard', 307, { forwardedHost });
   assert.equal(new URL(anonymousDashboard.location, origin).href, origin + '/login');
@@ -118,10 +120,16 @@ async function exercise(db) {
   await delay(10_500);
   const covering = await signIn('covering-doctor');
   const patientAccount = await signIn('patient');
+  const protectedRegistry = await request('/registry', 307, { cookie: patientAccount });
+  assert.equal(new URL(protectedRegistry.location, origin).pathname, '/unauthorized');
   const portal = (await request('/api/portal', 200, { cookie: patientAccount })).data;
   assert.equal(portal.patient.lastName, 'Patient');
   assert(portal.patient.appointments.length > 1 && portal.patient.prescriptions.length);
   assert(portal.labs.length && portal.imaging.length && portal.discharges.length && portal.invoices.length);
+  const portalPayment = portal.invoices.flatMap(invoice => invoice.payments)[0];
+  await request('/billing/receipts/' + portalPayment.id, 200, { cookie: patientAccount });
+  await request('/billing/refunds/' + portalPayment.refunds[0].id, 200, { cookie: patientAccount });
+
   const specimenSearch = await request('/laboratory/tests?q=DEMO-SPEC-001', 200, { cookie: lab });
   assert.match(specimenSearch.data, /Demo Lab Panel/);
   assert.doesNotMatch(specimenSearch.data, /Demo Pending Panel/);

@@ -1,7 +1,7 @@
 'use client';
 
-import { Narrative, WorkflowForm, WorkflowStatus, field } from '@/app/operations/WorkflowForm';
-import { dateTime, panel, useWorkspace } from '@/app/operations/ui';
+import { Narrative, WorkflowForm, WorkflowStatus, field } from '@/app/(dashboard)/operations/WorkflowForm';
+import { dateTime, panel, useWorkspace } from '@/app/(dashboard)/operations/ui';
 
 export default function PrescriptionAddenda({ id }: { id: number }) {
   const { data, busy, error, message, run } = useWorkspace<{ canSign: boolean; addenda: {

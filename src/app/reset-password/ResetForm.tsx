@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { authClient } from '@/lib/auth-client';
-import { WorkflowForm, WorkflowStatus, field } from '@/app/operations/WorkflowForm';
-import { input, panel } from '@/app/operations/ui';
+import { WorkflowForm, WorkflowStatus, field } from '@/app/(dashboard)/operations/WorkflowForm';
+import { input, panel } from '@/app/(dashboard)/operations/ui';
 
 export default function ResetForm({ token, expired, available }: { token?: string; expired: boolean; available: boolean }) {
   const [busy, setBusy] = useState(false);

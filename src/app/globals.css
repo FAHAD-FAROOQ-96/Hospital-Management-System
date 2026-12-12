@@ -120,18 +120,12 @@ body{font-family:var(--font-geist-sans),Arial,sans-serif}
 .hms-form-row,.hms-password{display:flex;justify-content:space-between;align-items:center;gap:.35rem}
 .hms-password{position:relative}.hms-password input{padding-right:8rem}
 .hms-password button{position:absolute;right:.85rem;top:.85rem;color:var(--hms-primary);font-weight:600}
-.hms-auth-form a{color:var(--hms-primary);font-weight:650;text-decoration:underline;text-underline-offset:.2em}
+.hms-auth-form a{display:inline-flex;align-items:center;color:var(--hms-primary);font-weight:650;text-decoration:none;border:1px solid #b9cfc4;border-radius:.45rem;padding:.2rem .5rem;background:#f7fbf8}.hms-auth-form a:hover{background:#e4f1e8}
 .hms-auth-form>p{margin-top:.5rem}.hms-form-error{color:#9d271d;background:#fceae7;border-radius:.55rem;padding:.75rem}
 .hms-shell{min-height:100svh;display:grid;grid-template-columns:14.8rem minmax(0,1fr);background:var(--hms-paper);color:var(--hms-ink)}
 .hms-shell-main{min-width:0}
 .hms-sidebar{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;overflow:auto;background:#122d2a;color:#f0f7f0;padding:1.35rem 1rem}
-.hms-sidebar>.hms-brand,.hms-sidebar>.hms-facility{margin-inline:.6rem}
 .hms-facility{font-size:.78rem;color:#b6cec3;margin-top:.75rem}
-.hms-navigation{display:grid;gap:1rem;margin-top:1.6rem}
-.hms-navigation h2{padding:.45rem .6rem;color:#aac3b7;font-size:.7rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
-.hms-navigation a{display:flex;justify-content:space-between;gap:.35rem;align-items:center;padding:.55rem .65rem;border-radius:.5rem;font-size:.875rem}
-.hms-navigation a:hover,.hms-navigation a[aria-current]{background:#24463e;color:#e7fff2}
-.hms-navigation a[aria-current]{box-shadow:inset 3px 0 #a9e5c8}
 .hms-sidebar-footer{margin-top:auto;padding-top:1.5rem}
 .hms-topbar{display:flex;align-items:center;justify-content:space-between;min-height:4rem;gap:1rem;border-bottom:1px solid var(--hms-line);padding:.55rem clamp(1rem,3.4vw,3rem);background:#fcfdf9}
 .hms-workspace-title{font-weight:650;font-size:.9rem}.hms-user{display:flex;align-items:center;gap:.6rem;font-size:.82rem}
@@ -212,7 +206,8 @@ body{font-family:var(--font-geist-sans),Arial,sans-serif}
 
 /* Record and workflow links use the same secondary control across departments. */
 :is(main, #workspace-content) a:is([class*="text-blue-"], [class*="text-teal-"], [class*="text-emerald-"]):not(.hms-primary),
-:is(main, #workspace-content) nav:is([class*="text-blue-"], [class*="text-teal-"]) > a,
+:is(main, #workspace-content) :is(nav,div):is([class*="text-blue-"], [class*="text-teal-"]) > :is(a,button):not(.hms-primary),
+#workspace-content :is(a,button).underline,
 .hms-action {
   display: inline-flex;
   align-items: center;
@@ -229,7 +224,8 @@ body{font-family:var(--font-geist-sans),Arial,sans-serif}
   text-decoration: none;
 }
 :is(main, #workspace-content) a:is([class*="text-blue-"], [class*="text-teal-"], [class*="text-emerald-"]):not(.hms-primary):hover,
-:is(main, #workspace-content) nav:is([class*="text-blue-"], [class*="text-teal-"]) > a:hover,
+:is(main, #workspace-content) :is(nav,div):is([class*="text-blue-"], [class*="text-teal-"]) > :is(a,button):not(.hms-primary):hover,
+#workspace-content :is(a,button).underline:hover,
 .hms-action:hover { background: #e4f1e8; border-color: #7aac97; text-decoration: none; }
 :is(main, #workspace-content) nav > a[aria-current="page"], .hms-action[aria-current="page"] {
   background: var(--hms-primary); border-color: var(--hms-primary); color: white;
@@ -252,4 +248,77 @@ body{font-family:var(--font-geist-sans),Arial,sans-serif}
 main :is(a, button, input, select, textarea, summary):focus-visible {
   outline: 2px solid #19856a;
   outline-offset: 2px;
+}
+
+/* The staff shell uses one palette even where inherited pages still use legacy utility names. */
+.hms-shell, .hms-patient-portal {
+  --color-gray-50: var(--hms-paper);
+  --color-slate-50: var(--hms-paper);
+  --color-blue-50: #f1f8f3;
+  --color-blue-100: #dcefe3;
+  --color-blue-200: #bedccb;
+  --color-blue-300: #99c5b1;
+  --color-blue-400: #539d84;
+  --color-blue-500: #287f66;
+  --color-blue-600: #186453;
+  --color-blue-700: #145648;
+  --color-blue-800: #15463b;
+  --color-blue-900: #163b33;
+  --color-indigo-500: #287f66;
+  --color-indigo-600: #186453;
+  --color-indigo-700: #145648;
+  --color-teal-500: #287f66;
+  --color-teal-600: #186453;
+  --color-teal-700: #145648;
+}
+.hms-booking-header { background: var(--hms-primary); color: white; }
+.hms-booking-header p { color: #dcefe3; }
+.hms-record-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.hms-registry-table :is(th,td) { border-color: var(--hms-line); }
+.hms-registry-table tr { border-color: var(--hms-line); }
+.hms-action:disabled { opacity: .5; cursor: not-allowed; }
+.hms-action:disabled:hover { background: #f7fbf8; border-color: #b9cfc4; }
+
+/* Buttons that used to be bare text get the same treatment as action links. */
+:is(#workspace-content, main) button:is([class*="text-blue-"], [class*="text-teal-"], [class*="text-emerald-"]):not([class*="bg-"], .hms-primary, .hms-action) {
+  min-height: 2.25rem;
+  padding: .35rem .65rem;
+  border: 1px solid #b9cfc4;
+  border-radius: .55rem;
+  background: #f7fbf8;
+  color: var(--hms-primary);
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+:is(#workspace-content, main) button:is([class*="text-blue-"], [class*="text-teal-"], [class*="text-emerald-"]):not([class*="bg-"], .hms-primary, .hms-action):hover {
+  background: #e4f1e8;
+  border-color: #7aac97;
+  text-decoration: none;
+}
+.hms-sidebar { overflow: hidden; padding-inline: 0; }
+.hms-sidebar-brand { flex: none; padding: 0 1.2rem 1.15rem; }
+.hms-sidebar > .hms-navigation { flex: 1; overflow: auto; scrollbar-color: #628779 transparent; scrollbar-width: thin; padding: 0 .7rem; }
+.hms-sidebar-footer { flex: none; padding: .8rem 1.15rem 0; }
+.hms-navigation { display: block; margin-top: 0; }
+.hms-navigation ul { list-style: none; margin: 0; padding: 0; }
+.hms-navigation li + li { margin-top: .12rem; }
+.hms-navigation li > ul { margin: .12rem 0 .3rem .75rem; padding-left: .45rem; border-left: 1px solid #4a6a60; }
+.hms-navigation :is(a,button) {
+  display: flex; align-items: center; justify-content: space-between; gap: .45rem;
+  width: 100%; min-height: 2.35rem; padding: .45rem .6rem; border-radius: .5rem;
+  color: #e6f1eb; text-align: left; font-size: .84rem; text-decoration: none;
+}
+.hms-navigation > ul > li > :is(a,button) { font-size: .9rem; font-weight: 650; }
+.hms-navigation button { cursor: pointer; }
+.hms-navigation :is(a,button):hover, .hms-navigation .hms-nav-branch[data-active] > button { background: #1c3d36; }
+.hms-navigation a[aria-current] { background: #2c5046; color: white; box-shadow: inset 3px 0 #a9e5c8; }
+.hms-chevron { width: .47rem; height: .47rem; border: solid #abccbf; border-width: 0 1.5px 1.5px 0; flex: none; transform: rotate(-45deg); }
+.hms-navigation button[aria-expanded="true"] .hms-chevron { transform: translateY(-.12rem) rotate(45deg); }
+.hms-mobile-menu > .hms-navigation { margin-top: .8rem; }
+
+#workspace-content nav,
+#workspace-content div:is([class*="text-blue-"], [class*="text-teal-"]):has(> :is(a,button)) { flex-wrap: wrap; }
+@media (max-width: 850px) {
+  .hms-topbar { position: sticky; top: 0; z-index: 25; }
 }

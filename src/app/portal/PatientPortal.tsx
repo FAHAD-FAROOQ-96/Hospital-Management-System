@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { formatPkr } from '@/lib/money';
-import { button, dateTime, input, label, panel, useWorkspace } from '@/app/operations/ui';
+import { button, dateTime, input, label, panel, useWorkspace } from '@/app/(dashboard)/operations/ui';
 
 type PortalData = { patient: { id: number; firstName: string | null; lastName: string | null;
   appointments: { id: number; appointmentType: string; appointmentDate: string | null; appointmentTime: string | null; status: string; doctor: { name: string } | null }[];
