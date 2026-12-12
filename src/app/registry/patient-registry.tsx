@@ -65,10 +65,10 @@ export default function PatientRegistry({ canReviewDuplicates, initialQuery }: {
     finally { setBusy(false); }
   }
 
-  return <main className="mx-auto max-w-5xl space-y-5 p-6 text-gray-900">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold">Patient registry</h1>
+  return <main className="hms-registry mx-auto max-w-5xl space-y-5 p-6 text-gray-900">
+    <div className="hms-workspace-header flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold">Patient registry</h1>
       {canReviewDuplicates && <Link href="/registry/duplicates" className="text-blue-700 underline">Review duplicate records</Link>}
-      <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white" type="button" onClick={() => { setSelected(blank); setError(''); }}>Register patient</button></div>
+      <button disabled={busy} className="hms-primary" type="button" onClick={() => { setSelected(blank); setError(''); }}>Register patient</button></div>
     {error && <p role="alert" className="rounded bg-red-50 p-3 text-red-900">{error}</p>}
     {feedback && <p role="status" className="rounded bg-green-50 p-3">{feedback}</p>}
     {selected && <form key={selected.id} onSubmit={save} className="space-y-3 rounded border bg-white p-4">

@@ -10,15 +10,15 @@ export default async function ReceptionDashboard() {
   const appointments = await getAllTodayAppointments();
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-8">
+    <div className="hms-overview">
       <div className="max-w-7xl mx-auto space-y-8">
-        <header className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <header className="hms-workspace-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
               Reception Dashboard
             </h1>
             <p className="text-gray-600 dark:text-gray-400 mt-2">
-              Here's a summary of all appointments scheduled for today.
+              Today&apos;s appointments and check-ins.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
@@ -29,7 +29,7 @@ export default async function ReceptionDashboard() {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              View Today&apos;s Appointments
+              All appointments
             </Link>
             <Link
               href="/appointments/new"
@@ -38,14 +38,22 @@ export default async function ReceptionDashboard() {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
-              Set Appointment
+              Book appointment
             </Link>
           </div>
         </header>
 
+        <section className="hms-metrics" aria-label="Today’s reception summary">
+          {[
+            ['Scheduled', appointments.filter(row => row.status === 'SCHEDULED').length],
+            ['Checked in', appointments.filter(row => row.status === 'CHECKED_IN').length],
+            ['Completed', appointments.filter(row => row.status === 'COMPLETED').length],
+          ].map(([label, count]) => <div key={label} className="hms-metric"><span>{label}</span><strong>{count}</strong></div>)}
+        </section>
+
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
           <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Today's Appointments</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Today&apos;s appointments</h2>
             <Link href="/reception/appointments" className="text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:text-emerald-500">
               View All &rarr;
             </Link>

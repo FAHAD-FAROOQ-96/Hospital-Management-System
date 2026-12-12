@@ -16,17 +16,14 @@ export default async function DoctorDashboard() {
 
   const doctor = await ensureDoctorProfileForUser(session.user.id, session.user.name);
 
-  let appointments: any[] = [];
-  if (doctor) {
-    appointments = await getTodayAppointmentsForDoctor(doctor.id);
-  }
+  const appointments = doctor ? await getTodayAppointmentsForDoctor(doctor.id) : [];
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-8">
+    <div className="hms-overview">
       <div className="max-w-7xl mx-auto space-y-6">
 
         {/* Header */}
-        <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <header className="hms-workspace-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
               Welcome, {session.user.name || "Doctor"}

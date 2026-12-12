@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import { hospitalTimeZone } from '@/modules/appointment/calendar';
 
-export const input = 'block w-full rounded border bg-white p-2 text-gray-900';
-export const panel = 'space-y-3 rounded border bg-white p-4';
-export const button = 'rounded bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-50';
+export const input = 'block w-full rounded-lg border border-[#b8cbc1] bg-white px-3 py-2 text-gray-900 focus-visible:outline-2 focus-visible:outline-[#188266]';
+export const panel = 'space-y-3 rounded-2xl border border-[#d6e3da] bg-white p-4 shadow-xs sm:p-5';
+export const button = 'hms-primary';
 export const label = (value: string) => value.replaceAll('_', ' ').toLowerCase().replace(/^./, char => char.toUpperCase());
 export const dateTime = (value: string) => new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeStyle: 'short', timeZone: hospitalTimeZone }).format(new Date(value));
 export const pkInput = (value?: string) => value ? new Date(Date.parse(value) + 5 * 3600000).toISOString().slice(0, 16) : '';
