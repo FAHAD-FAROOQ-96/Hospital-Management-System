@@ -4,6 +4,7 @@ import { OutpatientError } from '@/lib/outpatient-errors';
 import { bookingRoles } from '@/lib/record-access';
 import { z } from 'zod';
 import { invoiceTotals, paymentRemaining } from '@/lib/billing-balances';
+import { activeCashierShift } from '@/lib/cashier-ledger';
 
 export const billingRoles = bookingRoles;
 const id = z.number().int().positive();
@@ -110,7 +111,9 @@ export async function writeBilling(actorId: string, input: z.infer<typeof billin
       if (input.kind === 'CREDIT' && input.amountMinor > invoiceTotals(payment.invoice).refundableMinor) throw new OutpatientError('Refund exceeds the invoice credit available to refund.');
       if (payment.method !== 'CASH' && !reference) throw new OutpatientError('Enter the refund transaction reference.', 400);
       const { paymentId, amountMinor, kind, reason, requestKey } = input;
-      return tx.invoiceRefund.create({ data: { paymentId, amountMinor, kind, reason, reference, requestKey, actorId } });
+      const createdAt = new Date();
+      const cashierShiftId = await activeCashierShift(tx, actorId, createdAt);
+      return tx.invoiceRefund.create({ data: { paymentId, amountMinor, kind, reason, reference, requestKey, actorId, createdAt, cashierShiftId } });
     }
     const prior = await tx.invoicePayment.findUnique({ where: { requestKey: input.requestKey } });
     if (prior) {
@@ -122,6 +125,8 @@ export async function writeBilling(actorId: string, input: z.infer<typeof billin
     const balance = invoiceTotals(invoice).patientDueMinor;
     if (input.amountMinor > balance) throw new OutpatientError('Payment exceeds the outstanding balance.');
     if (input.method !== 'CASH' && !reference) throw new OutpatientError('Enter the payment reference.', 400);
-    return tx.invoicePayment.create({ data: { invoiceId: input.invoiceId, amountMinor: input.amountMinor, method: input.method, reference, actorId, requestKey: input.requestKey } });
+    const createdAt = new Date();
+    const cashierShiftId = await activeCashierShift(tx, actorId, createdAt);
+    return tx.invoicePayment.create({ data: { invoiceId: input.invoiceId, amountMinor: input.amountMinor, method: input.method, reference, actorId, requestKey: input.requestKey, createdAt, cashierShiftId } });
   });
 }

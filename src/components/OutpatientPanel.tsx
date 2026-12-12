@@ -93,7 +93,7 @@ export default function OutpatientPanel({ mode, initialId, canPrice, inpatient =
   const pharmacy = visit && 'prescription' in visit ? visit : null;
   return <main className="mx-auto max-w-5xl space-y-4 p-6 text-gray-900">
     <h1 className="text-2xl font-bold">{mode === 'billing' ? inpatient ? 'Inpatient billing' : 'Outpatient billing' : 'Pharmacy'}</h1>
-    {mode === 'billing' && <nav className="flex gap-4 text-blue-700"><Link href="/billing">Outpatient billing</Link><Link href="/billing?kind=inpatient">Inpatient billing</Link><Link href="/billing/payers">Insurance and corporate billing</Link></nav>}
+    {mode === 'billing' && <nav className="flex flex-wrap gap-4 text-blue-700"><Link href="/billing">Outpatient billing</Link><Link href="/billing?kind=inpatient">Inpatient billing</Link><Link href="/billing/payers">Insurance and corporate billing</Link><Link href="/billing/cashier">Cashier reconciliation</Link></nav>}
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
       event.preventDefault(); const term = Number(new FormData(event.currentTarget).get('id')); void run(() => load(term));
     }}><label>{inpatient ? 'Inpatient episode number' : 'Appointment number'}<input className={`${input} block`} name="id" type="number" min="1" required defaultValue={initialId} /></label><button className={button} disabled={busy}>Open {inpatient ? 'episode' : 'visit'}</button></form>

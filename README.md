@@ -13,7 +13,7 @@ A single-hospital management application for reception, clinicians, laboratory s
 | Laboratory | Unique specimen IDs, internal processing, external referrals, result release, versioned report corrections, and critical-result acknowledgement |
 | Radiology | Outpatient and inpatient imaging orders, scheduling, accession tracking, study viewer links, radiologist sign-off, and released reports |
 | Pharmacy | Batch and expiry tracking, earliest-expiry-first dispensing, stock movements, quarantine, disposal, and returns |
-| Billing | Itemized outpatient and inpatient invoices, insurance and corporate coverage, payer claims and remittances, partial payments, credited stock returns, refunds, printable receipts, and net collections |
+| Billing | Itemized outpatient and inpatient invoices, payer claims and remittances, partial payments, refunds, receipts, net collections, and daily cashier shift closeout and discrepancy review |
 | Emergency and inpatient | Triage, admissions, ward and bed board, transfers, nursing observations and handovers, medication orders and administration charting, and printable discharge summaries |
 | Operating theatre | Room and team scheduling, pre-operative checks, anaesthesia and operative records, recovery handoff, and signed addenda |
 | Intensive care | ICU admissions and capacity, bed transfers and step-down with handoff, observations by admission, and clinician acknowledgement of escalations |
@@ -75,6 +75,8 @@ The regression tests use in-memory SQLite databases and synthetic records. The r
 Open **Medication chart** from an inpatient episode. The assigned doctor orders each scheduled dose and specifies both the clinical dose and the inventory units. Nurses chart doses as given or omitted. The stock ledger records inventory use when a dose is given. Resolve open medication orders before discharging the patient.
 
 Open **Inpatient billing** from the same episode. Staff can invoice charted medication and approved ward or service charges. An administrator records the ward or service charge explicitly. Pharmacy can return verified stock after invoicing, which credits the original invoice at its original unit price. An administrator can record a refund against the original payment and print a refund receipt. The refund entry records a completed cash or external transaction. Staff process external tender reversals through their payment provider.
+
+Open **Cashier reconciliation** in Billing to start a shift, compare drawer and electronic counts against posted payments and refunds, and close the shift. See the [cashier reconciliation guide](docs/cashier-reconciliation.md) for shift ownership, discrepancy review, and daily reports.
 
 ## Imaging, external diagnostics, and payer billing
 

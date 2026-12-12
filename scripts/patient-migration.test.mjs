@@ -19,6 +19,7 @@ const intensiveCare = '20261212000300_intensive_care';
 const maternity = '20261212000400_maternity_care';
 const bloodBank = '20261212000500_blood_bank';
 const facilities = '20261212000600_facility_network';
+const cashierCloseout = '20261212000700_cashier_closeout';
 const versions = readdirSync(migrations, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
@@ -401,5 +402,56 @@ test('facility migration preserves care stays and protects database binding and 
   db.exec("UPDATE FacilityOutbound SET cancelledAt = CURRENT_TIMESTAMP WHERE id = 'first'");
   offer.run('other');
   assert.throws(() => db.exec("UPDATE FacilityOutbound SET completedAt = CURRENT_TIMESTAMP WHERE id = 'other'"), /CHECK constraint failed/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('cashier closeout keeps old ledgers and freezes shift totals and attributed transactions', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, facilities);
+  const visit = addVisit(db, '00000000101', null);
+  db.prepare("INSERT INTO Invoice (id, appointmentId, patientName, actorId, totalMinor) VALUES (7, ?, 'Sample', 'cashier', 3000)").run(visit);
+  db.exec(`
+    INSERT INTO InvoicePayment (id, invoiceId, amountMinor, method, actorId, requestKey)
+      VALUES (1, 7, 1200, 'CASH', 'cashier', 'historical-payment');
+    INSERT INTO InvoiceRefund (id, paymentId, amountMinor, kind, reason, actorId, requestKey)
+      VALUES (1, 1, 200, 'CORRECTION', 'Sample', 'reviewer', 'historical-refund');
+  `);
+  const payment = db.prepare('SELECT * FROM InvoicePayment').get();
+  const refund = db.prepare('SELECT * FROM InvoiceRefund').get();
+  applyThrough(db, cashierCloseout, cashierCloseout);
+  assert.deepEqual({ ...db.prepare('SELECT * FROM InvoicePayment').get() }, { ...payment, cashierShiftId: null });
+  assert.deepEqual({ ...db.prepare('SELECT * FROM InvoiceRefund').get() }, { ...refund, cashierShiftId: null });
+
+  db.exec(`
+    INSERT INTO CashierShift (id, actorId, cashierName, businessDate, openingCashMinor, openKey)
+      VALUES (1, 'cashier', 'Sample cashier', '2026-12-12', 100, 'shift-1');
+  `);
+  assert.throws(() => db.exec(`
+    INSERT INTO CashierShift (actorId, cashierName, businessDate, openingCashMinor, openKey)
+      VALUES ('cashier', 'Sample cashier', '2026-12-13', 100, 'shift-2');
+  `), /UNIQUE constraint failed/);
+  const post = db.prepare(`
+    INSERT INTO InvoicePayment (invoiceId, amountMinor, method, actorId, requestKey, cashierShiftId)
+      VALUES (7, 400, 'CASH', ?, ?, 1);
+  `);
+  assert.throws(() => post.run('other', 'wrong-cashier'), /posting cashier/);
+  post.run('cashier', 'shift-payment');
+  assert.throws(() => db.exec("UPDATE CashierShift SET closedAt = CURRENT_TIMESTAMP, closeKey = 'close-1' WHERE id = 1"), /three method totals/);
+  db.exec(`
+    INSERT INTO CashierShiftTotal (shiftId, method, paidMinor, refundedMinor, paymentCount, refundCount, observedMinor)
+      VALUES (1, 'CASH', 400, 0, 1, 0, 475), (1, 'CARD', 0, 0, 0, 0, 0), (1, 'TRANSFER', 0, 0, 0, 0, 0);
+    UPDATE CashierShift SET closedAt = CURRENT_TIMESTAMP, closeKey = 'close-1' WHERE id = 1;
+  `);
+  assert.throws(() => post.run('cashier', 'late-payment'), /posting cashier/);
+  assert.throws(() => db.exec("UPDATE InvoicePayment SET amountMinor = 999 WHERE requestKey = 'shift-payment'"), /immutable/);
+  assert.throws(() => db.exec("UPDATE CashierShiftTotal SET observedMinor = 500 WHERE shiftId = 1"), /immutable/);
+  const review = db.prepare(`
+    INSERT INTO CashierShiftReview (shiftId, reviewerId, reviewerName, decision, note, requestKey)
+      VALUES (1, ?, 'Sample reviewer', 'EXPLAINED', 'Sample reason', 'review-1');
+  `);
+  assert.throws(() => review.run('cashier'), /different reviewer/);
+  review.run('reviewer');
+  assert.throws(() => db.exec("UPDATE CashierShiftReview SET note = 'changed' WHERE shiftId = 1"), /append-only/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

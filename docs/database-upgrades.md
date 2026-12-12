@@ -44,3 +44,5 @@ The maternity migration adds case, birth, and clinical timeline records. It keep
 The blood bank migration adds donor, unit, request, compatibility, and event tables without rewriting existing data. Enter donor and unit identifiers from verified records when beginning to use the blood bank.
 
 The multi-facility migration adds database binding, transfer, patient identity mapping, and aggregate snapshot tables. It leaves existing staff and patient records at their original facility. Use the [facility setup guide](facilities.md) to bind each database to its own deployment.
+
+The cashier closeout migration adds shifts, saved tender totals, and discrepancy reviews. It adds nullable shift links to invoice payments and refunds. Existing entries retain their amounts, methods, actors, timestamps, and receipt links.

@@ -34,5 +34,10 @@ export function useWorkspace<T>(path: string, query = '', initialData: T | null 
     catch (error) { setError(error instanceof Error ? error.message : 'Unable to save.'); return false; }
     finally { setBusy(false); }
   }
-  return { data, busy, message, error, run };
+  function reload() {
+    setError('');
+    setMessage('');
+    refresh(current => current + 1);
+  }
+  return { data, busy, message, error, run, reload };
 }

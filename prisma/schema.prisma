@@ -769,13 +769,17 @@ model InvoicePayment {
   actorId     String
   requestKey  String @unique
   payerClaimId Int?
+  cashierShiftId Int?
   createdAt   DateTime @default(now())
   invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   refunds     InvoiceRefund[]
   payerClaim  PayerClaim? @relation(fields: [payerClaimId], references: [id], onDelete: Restrict)
+  cashierShift CashierShift? @relation(fields: [cashierShiftId], references: [id], onDelete: Restrict)
 
   @@index([invoiceId])
   @@index([payerClaimId])
+  @@index([cashierShiftId])
+  @@index([createdAt])
 }
 
 model InvoiceCredit {
@@ -802,11 +806,61 @@ model InvoiceRefund {
   reference   String?
   actorId     String
   requestKey  String         @unique
+  cashierShiftId Int?
   createdAt   DateTime       @default(now())
   payment     InvoicePayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  cashierShift CashierShift? @relation(fields: [cashierShiftId], references: [id], onDelete: Restrict)
 
   @@index([paymentId])
   @@index([createdAt])
+  @@index([cashierShiftId])
+}
+
+model CashierShift {
+  id               Int @id @default(autoincrement())
+  actorId          String
+  cashierName      String
+  businessDate     String
+  openingCashMinor BigInt
+  openedAt         DateTime @default(now())
+  openKey          String @unique
+  closedAt         DateTime?
+  closeKey         String? @unique
+  note             String?
+  totals           CashierShiftTotal[]
+  reviews          CashierShiftReview[]
+  payments         InvoicePayment[]
+  refunds          InvoiceRefund[]
+
+  @@index([businessDate])
+  @@index([actorId, closedAt])
+}
+
+model CashierShiftTotal {
+  shiftId       Int
+  method        String
+  paidMinor     BigInt
+  refundedMinor BigInt
+  paymentCount  Int
+  refundCount   Int
+  observedMinor BigInt
+  shift         CashierShift @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@id([shiftId, method])
+}
+
+model CashierShiftReview {
+  id           Int @id @default(autoincrement())
+  shiftId      Int
+  reviewerId   String
+  reviewerName String
+  decision     String
+  note         String
+  requestKey   String @unique
+  createdAt    DateTime @default(now())
+  shift        CashierShift @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@index([shiftId, id])
 }
 
 model TestParameter {
