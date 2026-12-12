@@ -1,4 +1,4 @@
-import { betterFetch } from "@better-fetch/fetch";
+import { auth } from "@/lib/auth";
 import { NextResponse, type NextRequest } from "next/server";
 
 // ---------------------------------------------------------------------------
@@ -36,7 +36,7 @@ const DENY_RULES: Array<{ path: string; deniedRoles: string[] }> = [
 // ---------------------------------------------------------------------------
 // Middleware
 // ---------------------------------------------------------------------------
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // ── Check if this path requires ANY protection at all ────────────────────
@@ -45,20 +45,18 @@ export async function middleware(request: NextRequest) {
   if (!routeConfig && !denyRule) return NextResponse.next();
 
   // ── Fetch session ─────────────────────────────────────────────────────────
-  const { data: sessionData } = await betterFetch<any>("/api/auth/get-session", {
-    baseURL: request.nextUrl.origin,
-    headers: { cookie: request.headers.get("cookie") || "" },
-  });
+  const sessionData = await auth.api.getSession({ headers: request.headers });
+  const origin = process.env.BETTER_AUTH_URL || request.nextUrl.origin;
 
   if (!sessionData?.session) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(new URL("/login", origin));
   }
 
   const userRole = (sessionData.user?.role as string | undefined) ?? "";
 
   // ── Fine-grained deny rules (role-specific path blocks) ─────────────────
   if (denyRule && denyRule.deniedRoles.includes(userRole)) {
-    return NextResponse.redirect(new URL("/unauthorized", request.url));
+    return NextResponse.redirect(new URL("/unauthorized", origin));
   }
 
   // ── Auth-only routes (any authenticated user) ─────────────────────────────
@@ -68,12 +66,12 @@ export async function middleware(request: NextRequest) {
 
   // ── Special case: SUPER_ADMIN visiting /admin → redirect to their dashboard
   if (pathname.startsWith("/admin") && userRole === "SUPER_ADMIN") {
-    return NextResponse.redirect(new URL("/super-admin/dashboard", request.url));
+    return NextResponse.redirect(new URL("/super-admin/dashboard", origin));
   }
 
   // ── Role check ────────────────────────────────────────────────────────────
   if (!routeConfig.roles.includes(userRole)) {
-    return NextResponse.redirect(new URL("/unauthorized", request.url));
+    return NextResponse.redirect(new URL("/unauthorized", origin));
   }
 
   return NextResponse.next();

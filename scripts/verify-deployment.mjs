@@ -70,10 +70,10 @@ async function stopApp() {
   try { await exited; } finally { clearTimeout(timeout); }
 }
 
-async function request(path, expected, { cookie, body, method } = {}) {
+async function request(path, expected, { cookie, body, method, forwardedHost } = {}) {
   const response = await fetch(origin + path, {
     method: method || (body ? 'POST' : 'GET'), redirect: 'manual', signal: AbortSignal.timeout(15000),
-    headers: { Origin: origin, ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { Origin: origin, ...(forwardedHost ? { 'X-Forwarded-Host': forwardedHost } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   }).catch(error => { throw new Error('Request failed for ' + path, { cause: error }); });
   const text = await response.text();
@@ -81,6 +81,7 @@ async function request(path, expected, { cookie, body, method } = {}) {
   requestCount++;
   return {
     data: response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text,
+    location: response.headers.get('location'),
     cookie: response.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; '),
   };
 }
@@ -108,6 +109,12 @@ async function exercise(db) {
   const lab = await signIn('lab');
   const pharmacy = await signIn('pharmacy');
   const admin = await signIn('admin');
+  const forwardedHost = 'hms-proxy.invalid';
+  const anonymousDashboard = await request('/super-admin/dashboard', 307, { forwardedHost });
+  assert.equal(anonymousDashboard.location, origin + '/login');
+  await request('/super-admin/dashboard', 200, { cookie: admin, forwardedHost });
+  const deniedDashboard = await request('/super-admin/dashboard', 307, { cookie: reception, forwardedHost });
+  assert.equal(deniedDashboard.location, origin + '/unauthorized');
   await delay(10_500);
   const covering = await signIn('covering-doctor');
   const patientAccount = await signIn('patient');
@@ -249,6 +256,12 @@ try {
   env.DATABASE_URL = 'file:' + restored.replaceAll('\\', '/');
   await startApp();
   const admin = await signIn('admin');
+  const forwardedHost = 'hms-proxy.invalid';
+  const anonymousDashboard = await request('/super-admin/dashboard', 307, { forwardedHost });
+  assert.equal(anonymousDashboard.location, origin + '/login');
+  await request('/super-admin/dashboard', 200, { cookie: admin, forwardedHost });
+  const deniedDashboard = await request('/super-admin/dashboard', 307, { cookie: reception, forwardedHost });
+  assert.equal(deniedDashboard.location, origin + '/unauthorized');
   const doctor = await signIn('doctor');
   const restoredBilling = (await request(billing + '?appointmentId=' + evidence.visitId, 200, { cookie: admin })).data;
   assert.deepEqual(restoredBilling, evidence.invoice);
