@@ -1,0 +1,28 @@
+[Unit]
+Description=Hospital Management System synthetic demo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hms
+Group=hms
+WorkingDirectory=/opt/hms
+EnvironmentFile=/etc/hms-demo.env
+Environment=NODE_ENV=production
+Environment=HMS_LISTEN_HOST=127.0.0.1
+Environment=PORT=3000
+ExecStart=/usr/bin/env node scripts/start-demo.mjs
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=25
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+StateDirectory=hms-demo
+StateDirectoryMode=0700
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

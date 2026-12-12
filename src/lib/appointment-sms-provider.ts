@@ -6,6 +6,7 @@ const callbackPath = '/api/appointment-reminders/twilio';
 const loopback = ['localhost', '127.0.0.1', '[::1]'];
 
 export function smsProvider() {
+  if (process.env.HMS_DEMO_MODE === '1') return null;
   const { HMS_TWILIO_ACCOUNT_SID: account, HMS_TWILIO_AUTH_TOKEN: token, HMS_TWILIO_FROM: from,
     HMS_TWILIO_CALLBACK_URL: callback, HMS_TWILIO_TEST_ORIGIN: testOrigin } = process.env;
   if (!account || !/^AC[\da-f]{32}$/i.test(account) || !token || !from || !/^\+[1-9]\d{7,14}$/.test(from) || !callback || !URL.canParse(callback)) return null;

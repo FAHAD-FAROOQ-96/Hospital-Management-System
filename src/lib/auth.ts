@@ -36,6 +36,7 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
+    disableSignUp: process.env.HMS_DEMO_MODE === '1',
     password: {
       hash: async (password) => {
         return await bcrypt.hash(password, 10);

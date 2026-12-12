@@ -1,0 +1,37 @@
+name: Verify HMS
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pnpm
+        run: npm install --global pnpm@10.34.0
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run migration tests and build
+        run: |
+          export DATABASE_URL="file:$RUNNER_TEMP/hms-build.db"
+          export BETTER_AUTH_SECRET="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')"
+          export BETTER_AUTH_URL=http://127.0.0.1:3000
+          pnpm exec prisma generate
+          pnpm test
+          pnpm build
+      - name: Exercise production startup, visit workflow, backup and restore
+        run: node scripts/verify-deployment.mjs

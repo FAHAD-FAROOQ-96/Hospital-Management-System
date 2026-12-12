@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: hms-synthetic-demo
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --prod=false --frozen-lockfile --ignore-scripts && pnpm exec prisma generate && pnpm build
+    startCommand: node scripts/start-demo.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: DATABASE_URL
+        value: file:/tmp/hms-demo.db
+      - key: HMS_DEMO_MODE
+        value: "1"
+      - key: HMS_DEMO_PASSWORD
+        generateValue: true
+      - key: BETTER_AUTH_SECRET
+        generateValue: true

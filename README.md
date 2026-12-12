@@ -60,6 +60,8 @@ pnpm lint
 
 The regression tests use in-memory SQLite databases and synthetic records. The repository includes the complete migration history for a fresh database. Keep environment files, populated databases, and backups local. See the [SQLite upgrade notes](docs/database-upgrades.md) before migrating an earlier installation.
 
+GitHub CI also starts the production build, exercises a synthetic outpatient visit through cashier closeout, and verifies a database backup and restored restart. See the [deployment guide](docs/deployment.md) for the persistent Linux deployment and resettable Render demo.
+
 ## Repository layout
 
 | Path | Purpose |
