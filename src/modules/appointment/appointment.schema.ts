@@ -13,6 +13,7 @@ export const createAppointmentSchema = scheduleSchema.extend({
   cnic: z.string().optional(),
   location: z.string().optional(),
   paymentScreenshot: z.string().optional(),
+  smsReminders: z.boolean().optional(),
 });
 
 export const updateAppointmentSchema = createAppointmentSchema.partial();

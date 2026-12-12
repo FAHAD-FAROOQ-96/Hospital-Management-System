@@ -511,3 +511,31 @@ test('duplicate review preserves existing history and only permits audited ident
   assert.throws(() => db.exec('DELETE FROM PatientMerge WHERE sourceId = 100'), /history is retained/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
+
+test('appointment SMS migration keeps prior appointments opted out and protects delivery history', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, '20261212000800_patient_duplicate_review');
+  const visit = addVisit(db, '00000001701', null);
+  const prior = db.prepare('SELECT * FROM Appointment WHERE id = ?').get(visit);
+  const migration = '20261212000900_appointment_sms_reminders';
+  applyThrough(db, migration, migration);
+  assert.deepEqual(db.prepare('SELECT * FROM Appointment WHERE id = ?').get(visit), prior);
+  assert.deepEqual(db.prepare('SELECT * FROM AppointmentSmsPreference').all(), []);
+  const queue = db.prepare(`
+    INSERT INTO AppointmentSms (id, appointmentId, revision, kind, phone, visitDate, visitTime, availableAt, expiresAt, updatedAt)
+    VALUES (?, ?, 1, 'REMINDER', '+923000000001', '2099-01-01', '09:30', CURRENT_TIMESTAMP, '2099-01-01 04:30:00', CURRENT_TIMESTAMP)
+  `);
+  queue.run('scheduled', visit);
+  assert.throws(() => queue.run('duplicate', visit), /UNIQUE constraint/);
+  db.exec(`
+    INSERT INTO AppointmentSmsEvent (messageId, status) VALUES ('scheduled', 'QUEUED');
+    UPDATE AppointmentSms SET status = 'ACCEPTED', providerSid = 'synthetic-sid' WHERE id = 'scheduled';
+    INSERT INTO AppointmentSmsEvent (messageId, status) VALUES ('scheduled', 'ACCEPTED');
+  `);
+  assert.throws(() => db.exec("UPDATE AppointmentSms SET visitTime = '10:00'"), /cannot be rewritten/);
+  assert.throws(() => db.exec("UPDATE AppointmentSms SET providerSid = 'another-sid'"), /cannot be rewritten/);
+  assert.throws(() => db.exec("UPDATE AppointmentSmsEvent SET status = 'DELIVERED'"), /append-only/);
+  assert.throws(() => db.exec("DELETE FROM AppointmentSmsEvent"), /events are retained/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});

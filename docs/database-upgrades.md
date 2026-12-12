@@ -48,3 +48,5 @@ The multi-facility migration adds database binding, transfer, patient identity m
 The cashier closeout migration adds shifts, saved tender totals, and discrepancy reviews. It adds nullable shift links to invoice payments and refunds. Existing entries retain their amounts, methods, actors, timestamps, and receipt links.
 
 The duplicate review migration adds review and merge audit tables and guards on patient links. It leaves all existing patient, clinical, and billing rows in place. An administrator must review and confirm each merge in the registry.
+
+The appointment SMS migration adds consent, message, and delivery event tables. It leaves existing appointments and their history in place. Existing visits are opted out until staff confirm consent.

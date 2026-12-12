@@ -3,6 +3,7 @@ import prisma from '@/lib/dbConnect';
 import { canonicalPatientId } from '@/modules/patient/canonical-patient';
 import { normalizeCnic } from '@/modules/patient/patient-identity';
 import { reserveSchedule, type Schedule } from './scheduling';
+import { setAppointmentSms } from '@/lib/appointment-reminders';
 
 export class PatientSelectionConflict extends Error {}
 
@@ -22,13 +23,16 @@ export const createAppointment = async (
   data: Omit<Prisma.AppointmentUncheckedCreateInput, 'patientId' | keyof Schedule>,
   schedule: Schedule,
   selectedPatientId?: number,
+  smsReminders = false,
 ) => {
   const cnic = normalizeCnic(data.cnic);
 
   return prisma.$transaction(async (tx) => {
     async function book(patientId: number) {
       const slot = await reserveSchedule(tx, schedule, patientId);
-      return tx.appointment.create({ data: { ...data, ...slot, patientId } });
+      const visit = await tx.appointment.create({ data: { ...data, ...slot, patientId } });
+      if (smsReminders && data.createdByUserId) await setAppointmentSms(tx, visit, data.createdByUserId, true, visit.phone);
+      return visit;
     }
     if (selectedPatientId !== undefined) {
       const patientId = await canonicalPatientId(tx, selectedPatientId);

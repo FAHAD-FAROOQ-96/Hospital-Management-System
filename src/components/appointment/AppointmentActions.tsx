@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { hospitalDate } from '@/modules/appointment/calendar';
 import SlotPicker from './SlotPicker';
 
@@ -19,7 +20,8 @@ export default function AppointmentActions({ visit, doctors = [], doctorView = f
   const [date, setDate] = useState(visit.appointmentDate ? new Date(visit.appointmentDate).toISOString().slice(0, 10) : hospitalDate());
   const scheduledToday = !visit.appointmentDate || new Date(visit.appointmentDate).toISOString().slice(0, 10) === hospitalDate();
 
-  if (doctorView ? visit.status !== 'CHECKED_IN' : visit.status !== 'SCHEDULED') return null;
+  const reminders = <Link href={`/appointments/${visit.id}/reminders`} className="text-sm font-medium text-blue-700 dark:text-blue-300">SMS reminders</Link>;
+  if (doctorView ? visit.status !== 'CHECKED_IN' : visit.status !== 'SCHEDULED') return doctorView ? null : reminders;
 
   async function submit(action: string, form?: FormData) {
     setBusy(true);
@@ -49,6 +51,7 @@ export default function AppointmentActions({ visit, doctors = [], doctorView = f
         {scheduledToday && <button type="button" disabled={busy} onClick={() => void submit('check-in')}>Check in</button>}
         <button type="button" disabled={busy} onClick={() => setMode('reschedule')}>Reschedule</button>
         <button type="button" disabled={busy} onClick={() => setMode('cancel')}>Cancel appointment</button>
+        {reminders}
       </>}
     </div>
     {mode && <form onSubmit={save} className="space-y-2 min-w-48">

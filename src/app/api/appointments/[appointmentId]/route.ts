@@ -8,6 +8,7 @@ import { hospitalDate } from '@/modules/appointment/calendar';
 import { openTheatreStatuses } from '@/lib/theatre';
 import { openBloodStatuses } from '@/lib/blood-bank';
 import { reserveSchedule, scheduleSchema, SchedulingError } from '@/modules/appointment/scheduling';
+import { appointmentSmsChanged } from '@/lib/appointment-reminders';
 
 const actions = z.discriminatedUnion('action', [
   scheduleSchema.extend({ action: z.literal('reschedule') }),
@@ -65,6 +66,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ap
       }
       const updated = await tx.appointment.update({ where: { id }, data });
       await tx.appointmentEvent.create({ data: { appointmentId: id, action: action.action, actorId: user.id, details } });
+      if (action.action !== 'reschedule' || visit.appointmentDate?.getTime() !== updated.appointmentDate?.getTime() ||
+          visit.appointmentTime !== updated.appointmentTime || visit.doctorId !== updated.doctorId) {
+        await appointmentSmsChanged(tx, updated, action.action);
+      }
       return { id: updated.id, status: updated.status, appointmentDate: updated.appointmentDate, appointmentTime: updated.appointmentTime, doctorId: updated.doctorId };
     });
     return NextResponse.json(result);

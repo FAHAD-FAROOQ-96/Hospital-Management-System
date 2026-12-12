@@ -104,10 +104,11 @@ export default function AppointmentsPage() {
     setIsLoading(true);
     setErrorMsg(""); setSuccessMsg("");
     try {
+      const submission = new FormData(e.currentTarget);
       const res = await fetch("/api/appointments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, appointmentTime: new FormData(e.currentTarget).get('appointmentTime'), patientId: selectedPatient?.patientId, age: parseInt(formData.age, 10), doctorId: formData.doctorId ? parseInt(formData.doctorId, 10) : undefined }),
+        body: JSON.stringify({ ...formData, appointmentTime: submission.get('appointmentTime'), smsReminders: submission.has('smsReminders'), patientId: selectedPatient?.patientId, age: parseInt(formData.age, 10), doctorId: formData.doctorId ? parseInt(formData.doctorId, 10) : undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong");
@@ -352,6 +353,10 @@ export default function AppointmentsPage() {
                   )}
 
                 </div>
+                <label className="mt-4 flex items-start gap-2 text-sm text-gray-700">
+                  <input type="checkbox" name="smsReminders" />
+                  The patient agreed to appointment reminders and schedule updates by SMS at this number.
+                </label>
                 <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-200">
                   <button type="button" onClick={() => setIsFormOpen(false)} disabled={isLoading}
                     className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition disabled:opacity-50">Cancel</button>

@@ -8,6 +8,7 @@ import { normalizeCnic } from '@/modules/patient/patient-identity';
 import { SchedulingError } from '@/modules/appointment/scheduling';
 
 import prisma from '@/lib/dbConnect';
+import { OutpatientError } from '@/lib/outpatient-errors';
 
 export async function GET() {
   const { denied, user } = await authorizeRoleApi(...appointmentReaderRoles);
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid appointment details', details: parsed.error.issues }, { status: 400 });
     }
-    const { patientId, appointmentDate, appointmentTime, doctorId, ...data } = parsed.data;
+    const { patientId, appointmentDate, appointmentTime, doctorId, smsReminders, ...data } = parsed.data;
     if (data.cnic?.trim() && !normalizeCnic(data.cnic)) {
       return NextResponse.json({ error: 'Enter a 13-digit CNIC or leave the field empty.' }, { status: 400 });
     }
@@ -54,11 +55,11 @@ export async function POST(request: Request) {
       ...data,
       fee,
       createdByUserId: user.id,
-    }, { appointmentDate, appointmentTime, doctorId }, patientId);
+    }, { appointmentDate, appointmentTime, doctorId }, patientId, smsReminders);
     
     return NextResponse.json(appointment, { status: 201 });
   } catch (error) {
-    if (error instanceof SchedulingError) return NextResponse.json({ error: error.message }, { status: error.status });
+    if (error instanceof SchedulingError || error instanceof OutpatientError) return NextResponse.json({ error: error.message }, { status: error.status });
     if (error instanceof PatientSelectionConflict) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }

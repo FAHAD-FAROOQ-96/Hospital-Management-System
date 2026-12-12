@@ -85,6 +85,8 @@ model Appointment {
   doctor           Doctor?    @relation(fields: [doctorId], references: [id])
   createdBy        User?      @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   events           AppointmentEvent[]
+  smsPreference    AppointmentSmsPreference?
+  smsMessages      AppointmentSms[]
   invoices         Invoice[]
   imagingOrders    ImagingOrder[]
   outpatientVitals OutpatientVital[]
@@ -296,6 +298,52 @@ model AppointmentEvent {
   appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
 
   @@index([appointmentId, createdAt])
+}
+
+model AppointmentSmsPreference {
+  appointmentId Int @id
+  phone         String
+  enabled       Boolean @default(true)
+  revision      Int @default(1)
+  enabledBy     String
+  enabledAt     DateTime @default(now())
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+}
+
+model AppointmentSms {
+  id            String @id @default(uuid())
+  appointmentId Int
+  revision      Int
+  kind          String
+  phone         String
+  visitDate     String
+  visitTime     String
+  availableAt   DateTime
+  expiresAt     DateTime
+  attempts      Int @default(0)
+  attemptedAt   DateTime?
+  status        String @default("QUEUED")
+  providerSid   String? @unique
+  code          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  events        AppointmentSmsEvent[]
+
+  @@unique([appointmentId, revision, kind])
+  @@index([status, availableAt])
+  @@index([status, attemptedAt])
+}
+
+model AppointmentSmsEvent {
+  id        Int @id @default(autoincrement())
+  messageId String
+  status    String
+  code      String?
+  createdAt DateTime @default(now())
+  message   AppointmentSms @relation(fields: [messageId], references: [id], onDelete: Restrict)
+
+  @@index([messageId, id])
 }
 
 model Prescription {

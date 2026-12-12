@@ -137,6 +137,7 @@ function BookingForm() {
       cnic: formData.get("cnic") || undefined,
       location: formData.get("location") || undefined,
       paymentMethod: formData.get("paymentMethod")?.toUpperCase(),
+      smsReminders: formData.has("smsReminders"),
     };
 
     try {
@@ -428,6 +429,10 @@ function BookingForm() {
               </div>
 
               {/* Form Actions */}
+              <label className="flex items-start gap-2 text-sm text-gray-700">
+                <input type="checkbox" name="smsReminders" />
+                The patient agreed to appointment reminders and schedule updates by SMS at this number.
+              </label>
               <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100">
                 <Link
                   href="/"
