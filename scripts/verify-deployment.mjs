@@ -120,6 +120,12 @@ async function exercise(db) {
   const patientAccount = await signIn('patient');
   const portal = (await request('/api/portal', 200, { cookie: patientAccount })).data;
   assert.equal(portal.patient.lastName, 'Patient');
+  assert(portal.patient.appointments.length > 1 && portal.patient.prescriptions.length);
+  assert(portal.labs.length && portal.imaging.length && portal.discharges.length && portal.invoices.length);
+  const specimenSearch = await request('/laboratory/tests?q=DEMO-SPEC-001', 200, { cookie: lab });
+  assert.match(specimenSearch.data, /Demo Lab Panel/);
+  assert.doesNotMatch(specimenSearch.data, /Demo Pending Panel/);
+
 
   const registrationEmail = 'portal-' + randomUUID() + '@hms.example.test';
   await request('/api/auth/sign-up/email', 400, { body: { name: 'Demo Registration', email: 'portal@example.com', password } });

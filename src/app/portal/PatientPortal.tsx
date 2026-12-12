@@ -14,14 +14,15 @@ type PortalData = { patient: { id: number; firstName: string | null; lastName: s
   discharges?: { id: number; endedAt: string | null; summary: string; instructions: string | null }[] };
 const sections = ['Appointments', 'Prescriptions', 'Lab results', 'Imaging reports', 'Discharge', 'Billing'] as const;
 
-export default function PatientPortal() {
+export default function PatientPortal({ demo }: { demo: boolean }) {
   const { data, error, busy, run } = useWorkspace<PortalData>('/api/portal');
   const [tab, setTab] = useState<typeof sections[number]>('Appointments');
   const patient = data?.patient;
   return <>{!data && !error && <p role="status" className={panel}>Loading your portal…</p>}{error && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{error}</p>}
+    {data && !patient && demo && <section className={panel}><h2 className="font-semibold">Explore sample patient records</h2><p>Sign out and use the provided demo credentials for <strong className="break-all">patient@hms.example.test</strong> to see appointments, results, and billing.</p></section>}
     {data && !patient && <form className={panel} onSubmit={event => { event.preventDefault(); const code = new FormData(event.currentTarget).get('code'); void run({ action: 'claim', code }, 'Portal access activated.'); }}>
-      <h2 className="font-semibold">Activate your portal access</h2><p>Ask the hospital for a one-time enrollment code after verifying your identity.</p>
-      <label>Enrollment code<input className={input} name="code" required maxLength={40} autoComplete="one-time-code" spellCheck={false} /></label><button className={button} disabled={busy}>Activate access</button>
+      <h2 className="font-semibold">Activate your portal access</h2><p>Ask the hospital for a one-time enrollment code after verifying your identity.</p><p id="enrollment-help">Enter the 32-character code issued for this account.</p>
+      <label className="block">Enrollment code<input className={input} name="code" required minLength={32} maxLength={32} aria-describedby="enrollment-help" autoComplete="one-time-code" spellCheck={false} /></label><button className={button} disabled={busy}>Activate access</button>
     </form>}
     {patient && <><p className="font-semibold">{patient.firstName} {patient.lastName} · PAT-{String(patient.id).padStart(5, '0')}</p><nav className="flex flex-wrap gap-3" aria-label="Patient records">{sections.map(name => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)} className={`rounded border px-3 py-2 ${tab === name ? 'bg-blue-700 text-white' : ''}`}>{name}</button>)}</nav>
       {tab === 'Appointments' && <section className={panel}>{patient.appointments.map(row => <p key={row.id}>{label(row.appointmentType)} · {row.appointmentDate?.slice(0, 10) ?? 'Date unavailable'} {row.appointmentTime ?? ''} · {row.doctor?.name ?? 'Doctor unassigned'} · {label(row.status)}</p>)}{!patient.appointments.length && <p>No appointments to show.</p>}</section>}

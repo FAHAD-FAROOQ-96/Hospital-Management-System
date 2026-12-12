@@ -18,7 +18,10 @@ export default async function FacilitiesPage() {
     <h2 className="font-semibold">Partner facilities</h2>
     {peers.length ? <ul className="space-y-2">{peers.map(({ code, name, url }) => <li key={code}>
       <a className="text-blue-700 underline" href={url} rel="noreferrer">{name} ({code})</a>
-    </li>)}</ul> : <p>No partner facilities configured.</p>}
+    </li>)}</ul> : process.env.HMS_DEMO_MODE === '1' ?
+      <section className="hms-data-card"><h3 className="font-semibold">Demo Partner Hospital</h3><p>DEMO-PARTNER · Simulated transfer destination</p>
+        {user.role === 'DOCTOR' && <Link href="/facilities/transfers" className="hms-action mt-2">View sample transfer</Link>}
+      </section> : <p>No partner facilities configured.</p>}
     {peers.length > 0 && <p>Use the staff account issued by the facility you are opening.</p>}
   </main>;
 }

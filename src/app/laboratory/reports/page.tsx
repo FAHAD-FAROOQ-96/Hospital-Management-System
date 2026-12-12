@@ -283,29 +283,29 @@ export default async function LaboratoryReportsPage({
 
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg,#0f172a 0%,#1e293b 100%)', fontFamily: "'Inter',system-ui,sans-serif" }}>
+    <div style={{ minHeight: '100vh', background: 'var(--hms-paper)' }}>
       
       {/* ── Top Bar ── */}
-      <div style={{ background: 'rgba(15,23,42,0.95)', borderBottom: '1px solid rgba(255,255,255,0.08)', padding: '14px 28px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, position: 'sticky', top: 0, zIndex: 100 }}>
+      <div style={{ background: '#fcfdf9', borderBottom: '1px solid var(--hms-line)', padding: '14px 28px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, position: 'relative' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>📊</div>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#145648,#24775e)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }} aria-hidden="true" />
           <div>
-            <h1 style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.02em' }}>Laboratory financial reports</h1>
-            <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>{formattedDateRange}</div>
+            <h1 style={{ fontSize: 18, fontWeight: 800, color: 'var(--hms-ink)', letterSpacing: '-0.02em' }}>Laboratory financial reports</h1>
+            <div style={{ fontSize: 11, color: 'var(--hms-muted)', marginTop: 1 }}>{formattedDateRange}</div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {user.role !== 'LAB_TECHNICIAN' && <Link href={user.role === 'SUPER_ADMIN' ? '/super-admin/dashboard' : '/admin/dashboard'} style={{ background: 'rgba(255,255,255,0.06)', color: '#cbd5e1', borderRadius: 8, padding: '6px 14px', fontSize: 12, textDecoration: 'none', border: '1px solid rgba(255,255,255,0.1)', fontWeight: 600 }}>← Dashboard</Link>}
-          <Link href="/laboratory/tests" style={{ background: 'rgba(255,255,255,0.06)', color: '#cbd5e1', borderRadius: 8, padding: '6px 14px', fontSize: 12, textDecoration: 'none', border: '1px solid rgba(255,255,255,0.1)', fontWeight: 600 }}>← Lab Tests</Link>
+          {user.role !== 'LAB_TECHNICIAN' && <Link href={user.role === 'SUPER_ADMIN' ? '/super-admin/dashboard' : '/admin/dashboard'} style={{ background: '#edf5ee', color: 'var(--hms-ink)', borderRadius: 8, padding: '6px 14px', fontSize: 12, textDecoration: 'none', border: '1px solid var(--hms-line)', fontWeight: 600 }}>← Dashboard</Link>}
+          <Link href="/laboratory/tests" style={{ background: '#edf5ee', color: 'var(--hms-ink)', borderRadius: 8, padding: '6px 14px', fontSize: 12, textDecoration: 'none', border: '1px solid var(--hms-line)', fontWeight: 600 }}>← Lab Tests</Link>
         </div>
       </div>
 
       <div style={{ maxWidth: 1400, margin: '0 auto', padding: '28px 20px' }}>
 
         {/* ── Date Filter ── */}
-        <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.08)', padding: '18px 22px', marginBottom: 24 }}>
+        <div style={{ background: '#ffffff', borderRadius: 16, border: '1px solid var(--hms-line)', padding: '18px 22px', marginBottom: 24 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em', marginRight: 8 }}>Period:</span>
+            <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--hms-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', marginRight: 8 }}>Period:</span>
             {(['today','yesterday','week','month','year','all'] as const).map(range => {
               const labels: Record<string,string> = { today:'Today', yesterday:'Yesterday', week:'This Week', month:'This Month', year:'This Year', all:'All Time' };
               const active = rangeType === range;
@@ -313,9 +313,9 @@ export default async function LaboratoryReportsPage({
                 <Link key={range} href={`/laboratory/reports?rangeType=${range}&tab=${activeTab}`} style={{
                   display: 'inline-block', padding: '6px 14px', borderRadius: 8, fontSize: 12, fontWeight: 600,
                   textDecoration: 'none', border: '1px solid',
-                  borderColor: active ? '#6366f1' : 'rgba(255,255,255,0.1)',
-                  background: active ? 'rgba(99,102,241,0.2)' : 'rgba(255,255,255,0.04)',
-                  color: active ? '#a5b4fc' : '#94a3b8',
+                  borderColor: active ? '#145648' : 'var(--hms-line)',
+                  background: active ? '#ddecdf' : '#ffffff',
+                  color: active ? 'var(--hms-primary)' : 'var(--hms-muted)',
                 }}>
                   {labels[range]}
                 </Link>
@@ -325,35 +325,35 @@ export default async function LaboratoryReportsPage({
           <form method="get" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
             <input type="hidden" name="rangeType" value="custom" />
             <input type="hidden" name="tab" value={activeTab} />
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Custom:</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--hms-muted)', textTransform: 'uppercase' }}>Custom:</span>
             {[['startDate', toISODate(startDate)], ['endDate', toISODate(endDate)]].map(([n, def]) => (
-              <input key={n} type="date" name={n} defaultValue={def} style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: '#e2e8f0', colorScheme: 'dark' }} />
+              <input key={n} type="date" name={n} defaultValue={def} style={{ background: '#edf5ee', border: '1px solid var(--hms-line)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: 'var(--hms-ink)', colorScheme: 'light' }} />
             ))}
-            <button type="submit" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', color: '#fff', border: 'none', borderRadius: 8, padding: '7px 18px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Apply</button>
+            <button type="submit" style={{ background: 'linear-gradient(135deg,#145648,#24775e)', color: '#fff', border: 'none', borderRadius: 8, padding: '7px 18px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Apply</button>
           </form>
         </div>
 
         {/* ── Summary KPI Cards ── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px,1fr))', gap: 14, marginBottom: 28 }}>
           {[
-            ...(posted === null ? [] : [{ label: 'Net posted collections', value: formatPkr(posted), sub: 'Facility payments less refunds · Pakistan time', gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: '💰' }]),
-            { label: 'Appointment Charges', value: formatPKR(totalApptCharges), sub: `${completedApptCount}/${totalApptCount} completed`, gradient: 'linear-gradient(135deg,#0ea5e9,#38bdf8)', icon: '🤝' },
-            { label: 'Lab Tests Charges', value: formatPKR(totalLabReceived), sub: `${completedLabCount}/${totalLabCount} completed`, gradient: 'linear-gradient(135deg,#10b981,#34d399)', icon: '🧪' },
-            { label: 'Lab Gross Charges', value: formatPKR(totalLabGross), sub: `Discount: ${formatPKR(totalLabDiscount)}`, gradient: 'linear-gradient(135deg,#f59e0b,#fbbf24)', icon: '🔬' },
-            { label: 'Cancelled Appointments', value: String(cancelledApptCount), sub: `of ${totalApptCount} total`, gradient: 'linear-gradient(135deg,#ef4444,#f87171)', icon: '❌' },
+            ...(posted === null ? [] : [{ label: 'Net posted collections', value: formatPkr(posted), sub: 'Facility payments less refunds · Pakistan time', gradient: 'linear-gradient(135deg,#145648,#24775e)', icon: '💰' }]),
+            { label: 'Appointment Charges', value: formatPKR(totalApptCharges), sub: `${completedApptCount}/${totalApptCount} completed`, gradient: 'linear-gradient(135deg,#0ea5e9,#0d5973)', icon: '🤝' },
+            { label: 'Lab Tests Charges', value: formatPKR(totalLabReceived), sub: `${completedLabCount}/${totalLabCount} completed`, gradient: 'linear-gradient(135deg,#10b981,#17623e)', icon: '🧪' },
+            { label: 'Lab Gross Charges', value: formatPKR(totalLabGross), sub: `Discount: ${formatPKR(totalLabDiscount)}`, gradient: 'linear-gradient(135deg,#f59e0b,#7d4a00)', icon: '🔬' },
+            { label: 'Cancelled Appointments', value: String(cancelledApptCount), sub: `of ${totalApptCount} total`, gradient: 'linear-gradient(135deg,#ef4444,#9e2a22)', icon: '❌' },
           ].map(({ label, value, sub, gradient, icon }) => (
-            <div key={label} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.08)', padding: '20px', overflow: 'hidden', position: 'relative' }}>
+            <div key={label} style={{ background: '#ffffff', borderRadius: 16, border: '1px solid var(--hms-line)', padding: '20px', overflow: 'hidden', position: 'relative' }}>
               <div style={{ position: 'absolute', top: -20, right: -20, width: 80, height: 80, borderRadius: '50%', background: gradient, opacity: 0.15 }} />
               <div style={{ fontSize: 22, marginBottom: 8 }}>{icon}</div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>{label}</div>
-              <div style={{ fontSize: 22, fontWeight: 800, background: gradient, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', marginBottom: 4 }}>{value}</div>
-              <div style={{ fontSize: 11, color: '#475569' }}>{sub}</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--hms-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>{label}</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--hms-primary)', marginBottom: 4 }}>{value}</div>
+              <div style={{ fontSize: 11, color: 'var(--hms-muted)' }}>{sub}</div>
             </div>
           ))}
         </div>
 
         {/* ── Tab Navigation ── */}
-        <div style={{ display: 'flex', gap: 4, background: 'rgba(255,255,255,0.04)', borderRadius: 12, padding: 4, marginBottom: 24, border: '1px solid rgba(255,255,255,0.06)', width: 'fit-content', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 4, background: '#ffffff', borderRadius: 12, padding: 4, marginBottom: 24, border: '1px solid #edf5ee', width: 'fit-content', flexWrap: 'wrap' }}>
           {[
             { id: 'overview', label: '📋 Overview' },
             { id: 'appointments', label: '🤝 Appointments' },
@@ -365,8 +365,8 @@ export default async function LaboratoryReportsPage({
               <Link key={id} href={tabHref(id)} style={{
                 display: 'inline-block', padding: '8px 20px', borderRadius: 8, fontSize: 13, fontWeight: 600,
                 textDecoration: 'none',
-                background: isActive ? 'rgba(99,102,241,0.25)' : 'transparent',
-                color: isActive ? '#a5b4fc' : '#64748b',
+                background: isActive ? '#ddecdf' : 'transparent',
+                color: isActive ? 'var(--hms-primary)' : 'var(--hms-muted)',
                 border: isActive ? '1px solid rgba(99,102,241,0.4)' : '1px solid transparent',
               }}>
                 {label}
@@ -395,17 +395,17 @@ export default async function LaboratoryReportsPage({
                         <tr key={item.type} style={i % 2 === 0 ? evenRowStyle : oddRowStyle}>
                           <Td><TypeBadge label={formatTypeLabel(item.type)} /></Td>
                           <Td center>{item.booked}</Td>
-                          <Td center><span style={{ color: '#34d399', fontWeight: 700 }}>{item.completed}</span></Td>
-                          <Td right><span style={{ color: '#34d399', fontWeight: 700 }}>{formatPKR(item.revenue)}</span></Td>
+                          <Td center><span style={{ color: '#17623e', fontWeight: 700 }}>{item.completed}</span></Td>
+                          <Td right><span style={{ color: '#17623e', fontWeight: 700 }}>{formatPKR(item.revenue)}</span></Td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
-                      <tr style={{ background: 'rgba(99,102,241,0.1)', borderTop: '1px solid rgba(99,102,241,0.3)' }}>
-                        <td style={{ ...tdStyle, fontWeight: 700, color: '#a5b4fc' }}>Total</td>
-                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#e2e8f0' }}>{totalApptCount}</td>
-                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#34d399' }}>{completedApptCount}</td>
-                        <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: '#34d399' }}>{formatPKR(totalApptCharges)}</td>
+                      <tr style={{ background: '#edf5ee', borderTop: '1px solid #9cb9aa' }}>
+                        <td style={{ ...tdStyle, fontWeight: 700, color: 'var(--hms-primary)' }}>Total</td>
+                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: 'var(--hms-ink)' }}>{totalApptCount}</td>
+                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#17623e' }}>{completedApptCount}</td>
+                        <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: '#17623e' }}>{formatPKR(totalApptCharges)}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -427,21 +427,21 @@ export default async function LaboratoryReportsPage({
                     <tbody>
                       {testSummary.map((t, i) => (
                         <tr key={t.name} style={i % 2 === 0 ? evenRowStyle : oddRowStyle}>
-                          <Td><span style={{ fontWeight: 600, color: '#e2e8f0' }}>{t.name}</span></Td>
+                          <Td><span style={{ fontWeight: 600, color: 'var(--hms-ink)' }}>{t.name}</span></Td>
                           <Td center>{t.tests}</Td>
                           <Td center>{formatPKR(t.gross)}</Td>
-                          <Td center><span style={{ color: '#f87171' }}>{t.discount > 0 ? `-${formatPKR(t.discount)}` : '—'}</span></Td>
-                          <Td right><span style={{ color: '#34d399', fontWeight: 700 }}>{formatPKR(t.final)}</span></Td>
+                          <Td center><span style={{ color: '#9e2a22' }}>{t.discount > 0 ? `-${formatPKR(t.discount)}` : '—'}</span></Td>
+                          <Td right><span style={{ color: '#17623e', fontWeight: 700 }}>{formatPKR(t.final)}</span></Td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr style={{ background: 'rgba(16,185,129,0.1)', borderTop: '1px solid rgba(16,185,129,0.3)' }}>
-                        <td style={{ ...tdStyle, fontWeight: 700, color: '#34d399' }}>Total ({totalLabCount} tests)</td>
+                        <td style={{ ...tdStyle, fontWeight: 700, color: '#17623e' }}>Total ({totalLabCount} tests)</td>
                         <td style={{ ...tdStyle, textAlign: 'center' }}></td>
-                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#e2e8f0' }}>{formatPKR(totalLabGross)}</td>
-                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#f87171' }}>{totalLabDiscount > 0 ? `-${formatPKR(totalLabDiscount)}` : '—'}</td>
-                        <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: '#34d399' }}>{formatPKR(totalLabReceived)}</td>
+                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: 'var(--hms-ink)' }}>{formatPKR(totalLabGross)}</td>
+                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#9e2a22' }}>{totalLabDiscount > 0 ? `-${formatPKR(totalLabDiscount)}` : '—'}</td>
+                        <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: '#17623e' }}>{formatPKR(totalLabReceived)}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -472,35 +472,35 @@ export default async function LaboratoryReportsPage({
                       const recordedFee = appt.fee ?? getFallbackFee(appt.appointmentType); // falls back to admin-configured setting
                       return (
                         <tr key={appt.id} style={idx % 2 === 0 ? evenRowStyle : oddRowStyle}>
-                          <td style={{ ...tdStyle, color: '#475569', fontSize: 11 }}>{idx + 1}</td>
+                          <td style={{ ...tdStyle, color: 'var(--hms-muted)', fontSize: 11 }}>{idx + 1}</td>
                           <td style={tdStyle}>
-                            <div style={{ color: '#cbd5e1', fontWeight: 500, fontSize: 12 }}>{fmtDate(appt.createdAt)}</div>
-                            <div style={{ color: '#475569', fontSize: 11 }}>{fmtTime(appt.createdAt)}</div>
+                            <div style={{ color: 'var(--hms-ink)', fontWeight: 500, fontSize: 12 }}>{fmtDate(appt.createdAt)}</div>
+                            <div style={{ color: 'var(--hms-muted)', fontSize: 11 }}>{fmtTime(appt.createdAt)}</div>
                           </td>
-                          <td style={{ ...tdStyle, fontWeight: 600, color: '#e2e8f0' }}>{displayName}</td>
-                          <td style={{ ...tdStyle, color: '#94a3b8', fontSize: 12 }}>{appt.phone}</td>
-                          <td style={{ ...tdStyle, color: '#cbd5e1' }}>{appt.doctor?.name ?? <span style={{ color: '#475569', fontStyle: 'italic' }}>Unassigned</span>}</td>
+                          <td style={{ ...tdStyle, fontWeight: 600, color: 'var(--hms-ink)' }}>{displayName}</td>
+                          <td style={{ ...tdStyle, color: 'var(--hms-muted)', fontSize: 12 }}>{appt.phone}</td>
+                          <td style={{ ...tdStyle, color: 'var(--hms-ink)' }}>{appt.doctor?.name ?? <span style={{ color: 'var(--hms-muted)', fontStyle: 'italic' }}>Unassigned</span>}</td>
                           <td style={tdStyle}><TypeBadge label={formatTypeLabel(appt.appointmentType)} /></td>
-                          <td style={{ ...tdStyle, color: '#94a3b8', fontSize: 12 }}>{appt.paymentMethod}</td>
+                          <td style={{ ...tdStyle, color: 'var(--hms-muted)', fontSize: 12 }}>{appt.paymentMethod}</td>
                           <td style={tdStyle}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                              <span style={{ fontWeight: 700, color: isCompleted ? '#34d399' : '#e2e8f0' }}>
+                              <span style={{ fontWeight: 700, color: isCompleted ? '#17623e' : 'var(--hms-ink)' }}>
                                 {formatPKR(recordedFee)}
                               </span>
                               {!feeFromRecord && (
-                                <span style={{ fontSize: 9, background: 'rgba(251,191,36,0.15)', color: '#fbbf24', borderRadius: 4, padding: '1px 5px', fontWeight: 700, letterSpacing: '0.03em' }}>
+                                <span style={{ fontSize: 9, background: 'rgba(251,191,36,0.15)', color: '#7d4a00', borderRadius: 4, padding: '1px 5px', fontWeight: 700, letterSpacing: '0.03em' }}>
                                   ADMIN PRICE
                                 </span>
                               )}
                             </div>
                           </td>
                           <td style={tdStyle}><StatusBadge status={appt.status} /></td>
-                          <td style={{ ...tdStyle, color: '#a5b4fc', fontWeight: 600, fontSize: 12 }}>
+                          <td style={{ ...tdStyle, color: 'var(--hms-primary)', fontWeight: 600, fontSize: 12 }}>
                             {appt.createdBy
                               ? (appt.createdBy.employee
                                   ? `${appt.createdBy.employee.firstName} ${appt.createdBy.employee.lastName}`.trim()
                                   : appt.createdBy.name)
-                              : <span style={{ color: '#475569', fontStyle: 'italic' }}>—</span>}
+                              : <span style={{ color: 'var(--hms-muted)', fontStyle: 'italic' }}>—</span>}
                           </td>
                         </tr>
                       );
@@ -530,31 +530,31 @@ export default async function LaboratoryReportsPage({
                       const completed = r._completionStatus === 'COMPLETED';
                       return (
                         <tr key={r.id} style={idx % 2 === 0 ? evenRowStyle : oddRowStyle}>
-                          <td style={{ ...tdStyle, color: '#475569', fontSize: 11 }}>{idx + 1}</td>
+                          <td style={{ ...tdStyle, color: 'var(--hms-muted)', fontSize: 11 }}>{idx + 1}</td>
                           <td style={tdStyle}>
-                            <div style={{ color: '#cbd5e1', fontWeight: 500, fontSize: 12 }}>{fmtDate(r.createdAt)}</div>
-                            <div style={{ color: '#475569', fontSize: 11 }}>{fmtTime(r.createdAt)}</div>
+                            <div style={{ color: 'var(--hms-ink)', fontWeight: 500, fontSize: 12 }}>{fmtDate(r.createdAt)}</div>
+                            <div style={{ color: 'var(--hms-muted)', fontSize: 11 }}>{fmtTime(r.createdAt)}</div>
                           </td>
-                          <td style={{ ...tdStyle, fontWeight: 600, color: '#a5b4fc' }}>{r._techName}</td>
-                          <td style={{ ...tdStyle, color: '#e2e8f0', fontWeight: 500 }}>{r._patientName}</td>
-                          <td style={{ ...tdStyle, color: '#cbd5e1', fontWeight: 500 }}>{r.laboratoryTest?.name ?? r.testName}</td>
+                          <td style={{ ...tdStyle, fontWeight: 600, color: 'var(--hms-primary)' }}>{r._techName}</td>
+                          <td style={{ ...tdStyle, color: 'var(--hms-ink)', fontWeight: 500 }}>{r._patientName}</td>
+                          <td style={{ ...tdStyle, color: 'var(--hms-ink)', fontWeight: 500 }}>{r.laboratoryTest?.name ?? r.testName}</td>
                           <td style={tdStyle}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                              <span style={{ color: r._priceSource === 'none' ? '#475569' : '#94a3b8', fontWeight: r._priceSource !== 'none' ? 500 : 400 }}>
+                              <span style={{ color: r._priceSource === 'none' ? 'var(--hms-muted)' : 'var(--hms-muted)', fontWeight: r._priceSource !== 'none' ? 500 : 400 }}>
                                 {r._priceSource === 'none' ? '—' : formatPKR(r._effectiveBasePrice)}
                               </span>
                               {r._priceSource === 'lab-master' && (
-                                <span style={{ fontSize: 9, background: 'rgba(251,191,36,0.15)', color: '#fbbf24', borderRadius: 4, padding: '1px 5px', fontWeight: 700, letterSpacing: '0.03em' }}>
+                                <span style={{ fontSize: 9, background: 'rgba(251,191,36,0.15)', color: '#7d4a00', borderRadius: 4, padding: '1px 5px', fontWeight: 700, letterSpacing: '0.03em' }}>
                                   ADMIN PRICE
                                 </span>
                               )}
                             </div>
                           </td>
-                          <td style={{ ...tdStyle, color: '#94a3b8' }}>{r.discountPercent != null ? `${r.discountPercent}%` : '—'}</td>
-                          <td style={{ ...tdStyle, color: '#f87171' }}>
+                          <td style={{ ...tdStyle, color: 'var(--hms-muted)' }}>{r.discountPercent != null ? `${r.discountPercent}%` : '—'}</td>
+                          <td style={{ ...tdStyle, color: '#9e2a22' }}>
                             {(r.discountAmount ?? 0) > 0 ? `-${formatPKR(r.discountAmount)}` : '—'}
                           </td>
-                          <td style={{ ...tdStyle, fontWeight: 700, color: r._priceSource === 'none' ? '#475569' : '#34d399' }}>
+                          <td style={{ ...tdStyle, fontWeight: 700, color: r._priceSource === 'none' ? 'var(--hms-muted)' : '#17623e' }}>
                             {r._priceSource === 'none' ? '—' : formatPKR(r._effectiveFinalPrice)}
                           </td>
                           <td style={tdStyle}><StatusBadge status={completed ? 'COMPLETED' : r.status.replace(/_/g, ' ')} /></td>
@@ -564,11 +564,11 @@ export default async function LaboratoryReportsPage({
                   </tbody>
                   <tfoot>
                     <tr style={{ background: 'rgba(16,185,129,0.08)', borderTop: '1px solid rgba(16,185,129,0.25)' }}>
-                      <td colSpan={5} style={{ ...tdStyle, fontWeight: 700, color: '#34d399' }}>Totals ({totalLabCount} tests)</td>
-                      <td style={{ ...tdStyle, fontWeight: 700, color: '#94a3b8' }}>{formatPKR(totalLabGross)}</td>
+                      <td colSpan={5} style={{ ...tdStyle, fontWeight: 700, color: '#17623e' }}>Totals ({totalLabCount} tests)</td>
+                      <td style={{ ...tdStyle, fontWeight: 700, color: 'var(--hms-muted)' }}>{formatPKR(totalLabGross)}</td>
                       <td></td>
-                      <td style={{ ...tdStyle, fontWeight: 700, color: '#f87171' }}>{totalLabDiscount > 0 ? `-${formatPKR(totalLabDiscount)}` : '—'}</td>
-                      <td style={{ ...tdStyle, fontWeight: 700, color: '#34d399' }}>{formatPKR(totalLabReceived)}</td>
+                      <td style={{ ...tdStyle, fontWeight: 700, color: '#9e2a22' }}>{totalLabDiscount > 0 ? `-${formatPKR(totalLabDiscount)}` : '—'}</td>
+                      <td style={{ ...tdStyle, fontWeight: 700, color: '#17623e' }}>{formatPKR(totalLabReceived)}</td>
                       <td></td>
                     </tr>
                   </tfoot>
@@ -584,8 +584,8 @@ export default async function LaboratoryReportsPage({
 
             {/* Doctor-wise */}
             <div>
-              <h2 style={{ fontSize: 15, fontWeight: 800, color: '#f1f5f9', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ background: 'linear-gradient(135deg,#0ea5e9,#38bdf8)', borderRadius: 8, padding: '4px 10px', fontSize: 11, color: '#fff' }}>🤝 Doctor-wise</span>
+              <h2 style={{ fontSize: 15, fontWeight: 800, color: 'var(--hms-ink)', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ background: 'linear-gradient(135deg,#0ea5e9,#0d5973)', borderRadius: 8, padding: '4px 10px', fontSize: 11, color: '#fff' }}>🤝 Doctor-wise</span>
                 Appointment Charges
               </h2>
 
@@ -600,15 +600,15 @@ export default async function LaboratoryReportsPage({
                       return (
                         <div key={doc.name} style={{ background: 'rgba(14,165,233,0.07)', borderRadius: 14, border: '1px solid rgba(14,165,233,0.2)', padding: '18px 20px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#0ea5e9,#38bdf8)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>👨‍⚕️</div>
-                            <div style={{ fontWeight: 700, color: '#f1f5f9', fontSize: 14 }}>{doc.name}</div>
+                            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#0ea5e9,#0d5973)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>👨‍⚕️</div>
+                            <div style={{ fontWeight: 700, color: 'var(--hms-ink)', fontSize: 14 }}>{doc.name}</div>
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 16px' }}>
                             <StatItem label="Total" value={String(doc.total)} />
-                            <StatItem label="Completed" value={String(doc.completed)} color="#34d399" />
-                            <StatItem label="Cancelled" value={String(cancelled)} color="#f87171" />
-                            <StatItem label="Rate" value={`${pct}%`} color="#38bdf8" />
-                            <StatItem label="Charges" value={formatPKR(doc.revenue)} color="#34d399" bold />
+                            <StatItem label="Completed" value={String(doc.completed)} color="#17623e" />
+                            <StatItem label="Cancelled" value={String(cancelled)} color="#9e2a22" />
+                            <StatItem label="Rate" value={`${pct}%`} color="#0d5973" />
+                            <StatItem label="Charges" value={formatPKR(doc.revenue)} color="#17623e" bold />
                           </div>
                         </div>
                       );
@@ -628,12 +628,12 @@ export default async function LaboratoryReportsPage({
                             const cancelled = doc.appointments.filter(a => a.status === 'CANCELLED').length;
                             return (
                               <tr key={doc.name} style={i % 2 === 0 ? evenRowStyle : oddRowStyle}>
-                                <td style={{ ...tdStyle, color: '#475569', fontSize: 11 }}>{i + 1}</td>
+                                <td style={{ ...tdStyle, color: 'var(--hms-muted)', fontSize: 11 }}>{i + 1}</td>
                                 <td style={{ ...tdStyle, fontWeight: 700, color: '#7dd3fc' }}>👨‍⚕️ {doc.name}</td>
                                 <Td center>{doc.total}</Td>
-                                <Td center><span style={{ color: '#34d399', fontWeight: 700 }}>{doc.completed}</span></Td>
-                                <Td center><span style={{ color: '#f87171' }}>{cancelled}</span></Td>
-                                <Td right><span style={{ color: '#34d399', fontWeight: 800, fontSize: 14 }}>{formatPKR(doc.revenue)}</span></Td>
+                                <Td center><span style={{ color: '#17623e', fontWeight: 700 }}>{doc.completed}</span></Td>
+                                <Td center><span style={{ color: '#9e2a22' }}>{cancelled}</span></Td>
+                                <Td right><span style={{ color: '#17623e', fontWeight: 800, fontSize: 14 }}>{formatPKR(doc.revenue)}</span></Td>
                               </tr>
                             );
                           })}
@@ -641,11 +641,11 @@ export default async function LaboratoryReportsPage({
                         <tfoot>
                           <tr style={{ background: 'rgba(14,165,233,0.12)', borderTop: '1px solid rgba(14,165,233,0.35)' }}>
                             <td style={tdStyle}></td>
-                            <td style={{ ...tdStyle, fontWeight: 700, color: '#38bdf8' }}>All Doctors</td>
-                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#e2e8f0' }}>{totalApptCount}</td>
-                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#34d399' }}>{completedApptCount}</td>
-                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#f87171' }}>{cancelledApptCount}</td>
-                            <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 800, color: '#34d399', fontSize: 15 }}>{formatPKR(totalApptCharges)}</td>
+                            <td style={{ ...tdStyle, fontWeight: 700, color: '#0d5973' }}>All Doctors</td>
+                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: 'var(--hms-ink)' }}>{totalApptCount}</td>
+                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#17623e' }}>{completedApptCount}</td>
+                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#9e2a22' }}>{cancelledApptCount}</td>
+                            <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 800, color: '#17623e', fontSize: 15 }}>{formatPKR(totalApptCharges)}</td>
                           </tr>
                         </tfoot>
                       </table>
@@ -657,8 +657,8 @@ export default async function LaboratoryReportsPage({
 
             {/* Technician-wise */}
             <div>
-              <h2 style={{ fontSize: 15, fontWeight: 800, color: '#f1f5f9', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ background: 'linear-gradient(135deg,#10b981,#34d399)', borderRadius: 8, padding: '4px 10px', fontSize: 11, color: '#fff' }}>🧪 Technician-wise</span>
+              <h2 style={{ fontSize: 15, fontWeight: 800, color: 'var(--hms-ink)', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ background: 'linear-gradient(135deg,#10b981,#17623e)', borderRadius: 8, padding: '4px 10px', fontSize: 11, color: '#fff' }}>🧪 Technician-wise</span>
                 Lab Test Charges
               </h2>
 
@@ -670,15 +670,15 @@ export default async function LaboratoryReportsPage({
                     {Array.from(techMap.values()).sort((a, b) => b.received - a.received).map(tech => (
                       <div key={tech.name} style={{ background: 'rgba(16,185,129,0.07)', borderRadius: 14, border: '1px solid rgba(16,185,129,0.2)', padding: '18px 20px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#10b981,#34d399)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>👨‍🔬</div>
-                          <div style={{ fontWeight: 700, color: '#f1f5f9', fontSize: 14 }}>{tech.name}</div>
+                          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#10b981,#17623e)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>👨‍🔬</div>
+                          <div style={{ fontWeight: 700, color: 'var(--hms-ink)', fontSize: 14 }}>{tech.name}</div>
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 16px' }}>
                           <StatItem label="Total Tests" value={String(tech.rows.length)} />
-                          <StatItem label="Completed" value={String(tech.completed)} color="#34d399" />
+                          <StatItem label="Completed" value={String(tech.completed)} color="#17623e" />
                           <StatItem label="Gross" value={formatPKR(tech.gross)} />
-                          <StatItem label="Discount" value={tech.discount > 0 ? `-${formatPKR(tech.discount)}` : '—'} color="#f87171" />
-                          <StatItem label="Estimated Charges" value={formatPKR(tech.received)} color="#34d399" bold />
+                          <StatItem label="Discount" value={tech.discount > 0 ? `-${formatPKR(tech.discount)}` : '—'} color="#9e2a22" />
+                          <StatItem label="Estimated Charges" value={formatPKR(tech.received)} color="#17623e" bold />
                         </div>
                       </div>
                     ))}
@@ -695,25 +695,25 @@ export default async function LaboratoryReportsPage({
                         <tbody>
                           {Array.from(techMap.values()).sort((a, b) => b.received - a.received).map((tech, i) => (
                             <tr key={tech.name} style={i % 2 === 0 ? evenRowStyle : oddRowStyle}>
-                              <td style={{ ...tdStyle, color: '#475569', fontSize: 11 }}>{i + 1}</td>
-                              <td style={{ ...tdStyle, fontWeight: 700, color: '#6ee7b7' }}>👨‍🔬 {tech.name}</td>
+                              <td style={{ ...tdStyle, color: 'var(--hms-muted)', fontSize: 11 }}>{i + 1}</td>
+                              <td style={{ ...tdStyle, fontWeight: 700, color: '#17623e' }}>👨‍🔬 {tech.name}</td>
                               <Td center>{tech.rows.length}</Td>
-                              <Td center><span style={{ color: '#34d399', fontWeight: 700 }}>{tech.completed}</span></Td>
+                              <Td center><span style={{ color: '#17623e', fontWeight: 700 }}>{tech.completed}</span></Td>
                               <Td center>{formatPKR(tech.gross)}</Td>
-                              <Td center><span style={{ color: '#f87171' }}>{tech.discount > 0 ? `-${formatPKR(tech.discount)}` : '—'}</span></Td>
-                              <Td right><span style={{ color: '#34d399', fontWeight: 800, fontSize: 14 }}>{formatPKR(tech.received)}</span></Td>
+                              <Td center><span style={{ color: '#9e2a22' }}>{tech.discount > 0 ? `-${formatPKR(tech.discount)}` : '—'}</span></Td>
+                              <Td right><span style={{ color: '#17623e', fontWeight: 800, fontSize: 14 }}>{formatPKR(tech.received)}</span></Td>
                             </tr>
                           ))}
                         </tbody>
                         <tfoot>
                           <tr style={{ background: 'rgba(16,185,129,0.12)', borderTop: '1px solid rgba(16,185,129,0.35)' }}>
                             <td style={tdStyle}></td>
-                            <td style={{ ...tdStyle, fontWeight: 700, color: '#34d399' }}>All Technicians</td>
-                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#e2e8f0' }}>{totalLabCount}</td>
-                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#34d399' }}>{completedLabCount}</td>
-                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#e2e8f0' }}>{formatPKR(totalLabGross)}</td>
-                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#f87171' }}>{totalLabDiscount > 0 ? `-${formatPKR(totalLabDiscount)}` : '—'}</td>
-                            <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 800, color: '#34d399', fontSize: 15 }}>{formatPKR(totalLabReceived)}</td>
+                            <td style={{ ...tdStyle, fontWeight: 700, color: '#17623e' }}>All Technicians</td>
+                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: 'var(--hms-ink)' }}>{totalLabCount}</td>
+                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#17623e' }}>{completedLabCount}</td>
+                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: 'var(--hms-ink)' }}>{formatPKR(totalLabGross)}</td>
+                            <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700, color: '#9e2a22' }}>{totalLabDiscount > 0 ? `-${formatPKR(totalLabDiscount)}` : '—'}</td>
+                            <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 800, color: '#17623e', fontSize: 15 }}>{formatPKR(totalLabReceived)}</td>
                           </tr>
                         </tfoot>
                       </table>
@@ -726,7 +726,7 @@ export default async function LaboratoryReportsPage({
         )}
 
         {/* Footer */}
-        <div style={{ marginTop: 40, paddingTop: 20, borderTop: '1px solid rgba(255,255,255,0.06)', textAlign: 'center', color: '#334155', fontSize: 11 }}>
+        <div style={{ marginTop: 40, paddingTop: 20, borderTop: '1px solid #edf5ee', textAlign: 'center', color: '#334155', fontSize: 11 }}>
           HMS Financial Reports · Generated {fmtDate(new Date())} at {fmtTime(new Date())}
         </div>
 
@@ -738,23 +738,23 @@ export default async function LaboratoryReportsPage({
 // ─── Shared Styles ─────────────────────────────────────────────────────────────
 
 const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: 13 };
-const theadRowStyle: React.CSSProperties = { background: 'rgba(255,255,255,0.03)', borderBottom: '1px solid rgba(255,255,255,0.08)' };
-const evenRowStyle: React.CSSProperties = { background: 'transparent', borderBottom: '1px solid rgba(255,255,255,0.04)' };
-const oddRowStyle: React.CSSProperties = { background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.04)' };
-const tdStyle: React.CSSProperties = { padding: '11px 16px', verticalAlign: 'middle', whiteSpace: 'nowrap', color: '#94a3b8', fontSize: 13 };
+const theadRowStyle: React.CSSProperties = { background: '#f4f8f4', borderBottom: '1px solid var(--hms-line)' };
+const evenRowStyle: React.CSSProperties = { background: 'transparent', borderBottom: '1px solid #ffffff' };
+const oddRowStyle: React.CSSProperties = { background: '#f6f9f5', borderBottom: '1px solid #ffffff' };
+const tdStyle: React.CSSProperties = { padding: '11px 16px', verticalAlign: 'middle', whiteSpace: 'nowrap', color: 'var(--hms-muted)', fontSize: 13 };
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
 function GlassCard({ title, icon, count, children }: { title: string; icon?: string; count?: number; children: React.ReactNode }) {
   return (
-    <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-      <div style={{ padding: '14px 20px', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+    <div style={{ background: '#ffffff', borderRadius: 16, border: '1px solid var(--hms-line)', overflow: 'hidden' }}>
+      <div style={{ padding: '14px 20px', borderBottom: '1px solid #edf5ee', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {icon && <span style={{ fontSize: 16 }}>{icon}</span>}
-          <span style={{ fontSize: 14, fontWeight: 700, color: '#f1f5f9' }}>{title}</span>
+          <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--hms-ink)' }}>{title}</span>
         </div>
         {count != null && (
-          <span style={{ fontSize: 11, background: 'rgba(255,255,255,0.06)', color: '#64748b', borderRadius: 20, padding: '3px 10px', fontWeight: 600 }}>
+          <span style={{ fontSize: 11, background: '#edf5ee', color: 'var(--hms-muted)', borderRadius: 20, padding: '3px 10px', fontWeight: 600 }}>
             {count} record{count !== 1 ? 's' : ''}
           </span>
         )}
@@ -766,7 +766,7 @@ function GlassCard({ title, icon, count, children }: { title: string; icon?: str
 
 function Th({ children }: { children: React.ReactNode }) {
   return (
-    <th style={{ padding: '11px 16px', textAlign: 'left', fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#475569', whiteSpace: 'nowrap' }}>
+    <th style={{ padding: '11px 16px', textAlign: 'left', fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--hms-muted)', whiteSpace: 'nowrap' }}>
       {children}
     </th>
   );
@@ -783,14 +783,14 @@ function Td({ children, center, right }: { children: React.ReactNode; center?: b
 function StatusBadge({ status }: { status: string }) {
   const s = status?.toUpperCase().replace(/ /g, '_');
   const cfg: Record<string, { bg: string; color: string }> = {
-    COMPLETED:        { bg: 'rgba(16,185,129,0.15)',  color: '#34d399' },
-    CANCELLED:        { bg: 'rgba(239,68,68,0.15)',   color: '#f87171' },
-    SCHEDULED:        { bg: 'rgba(99,102,241,0.15)',  color: '#a5b4fc' },
-    PENDING:          { bg: 'rgba(245,158,11,0.15)',  color: '#fbbf24' },
-    IN_PROGRESS:      { bg: 'rgba(14,165,233,0.15)',  color: '#38bdf8' },
-    SAMPLE_COLLECTED: { bg: 'rgba(168,85,247,0.15)',  color: '#c084fc' },
+    COMPLETED:        { bg: 'rgba(16,185,129,0.15)',  color: '#17623e' },
+    CANCELLED:        { bg: 'rgba(239,68,68,0.15)',   color: '#9e2a22' },
+    SCHEDULED:        { bg: 'rgba(99,102,241,0.15)',  color: 'var(--hms-primary)' },
+    PENDING:          { bg: 'rgba(245,158,11,0.15)',  color: '#7d4a00' },
+    IN_PROGRESS:      { bg: 'rgba(14,165,233,0.15)',  color: '#0d5973' },
+    SAMPLE_COLLECTED: { bg: 'rgba(168,85,247,0.15)',  color: '#68369b' },
   };
-  const style = cfg[s] ?? { bg: 'rgba(255,255,255,0.06)', color: '#94a3b8' };
+  const style = cfg[s] ?? { bg: '#edf5ee', color: 'var(--hms-muted)' };
   return (
     <span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: style.bg, color: style.color, whiteSpace: 'nowrap' }}>
       {status}
@@ -800,18 +800,18 @@ function StatusBadge({ status }: { status: string }) {
 
 function TypeBadge({ label }: { label: string }) {
   const colors: Record<string, string> = {
-    'Checkup': '#38bdf8', 'Consultation': '#a78bfa', 'Follow Up': '#34d399',
-    'Emergency': '#f87171', 'Session': '#fb923c', 'Operation': '#e879f9',
+    'Checkup': '#0d5973', 'Consultation': '#5d3896', 'Follow Up': '#17623e',
+    'Emergency': '#9e2a22', 'Session': '#8e480e', 'Operation': '#82358d',
   };
-  const color = colors[label] ?? '#94a3b8';
+  const color = colors[label] ?? 'var(--hms-muted)';
   return <span style={{ fontWeight: 600, color, fontSize: 12 }}>{label}</span>;
 }
 
 function StatItem({ label, value, color, bold }: { label: string; value: string; color?: string; bold?: boolean }) {
   return (
     <>
-      <span style={{ color: '#475569', fontSize: 11 }}>{label}</span>
-      <span style={{ color: color ?? '#e2e8f0', fontWeight: bold ? 700 : 500, fontSize: 12 }}>{value}</span>
+      <span style={{ color: 'var(--hms-muted)', fontSize: 11 }}>{label}</span>
+      <span style={{ color: color ?? 'var(--hms-ink)', fontWeight: bold ? 700 : 500, fontSize: 12 }}>{value}</span>
     </>
   );
 }
@@ -820,7 +820,7 @@ function EmptyState({ msg }: { msg: string }) {
   return (
     <div style={{ padding: '40px 24px', textAlign: 'center' }}>
       <div style={{ fontSize: 36, marginBottom: 10 }}>📭</div>
-      <p style={{ color: '#475569', fontSize: 13, fontWeight: 500 }}>{msg}</p>
+      <p style={{ color: 'var(--hms-muted)', fontSize: 13, fontWeight: 500 }}>{msg}</p>
     </div>
   );
 }

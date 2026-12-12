@@ -19,7 +19,7 @@ export default async function OperationsPage({ params, searchParams }: {
   return <main className="mx-auto max-w-6xl space-y-5 p-6 text-gray-900">
     <nav className="flex flex-wrap gap-4 text-blue-700" aria-label="Hospital operations">
       {Object.entries(titles).filter(([key]) => manage || ['roster', 'incidents'].includes(key)).map(([key, label]) =>
-        <Link key={key} className={key === view ? 'font-semibold underline' : 'hover:underline'} href={`/operations/${key}`}>{label}</Link>)}
+        <Link key={key} aria-current={key === view ? 'page' : undefined} className={key === view ? 'font-semibold underline' : 'hover:underline'} href={`/operations/${key}`}>{label}</Link>)}
     </nav>
     <h1 className="text-2xl font-bold">{titles[view]}</h1>
     {view === 'procurement' && <Procurement />}{view === 'roster' && <Roster manage={manage} />}{view === 'incidents' && <Incidents manage={manage} />}

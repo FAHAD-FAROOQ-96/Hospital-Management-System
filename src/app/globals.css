@@ -1,8 +1,12 @@
 @import "tailwindcss";
 
+/* Dark styles are opt-in so native OS preferences cannot mix page palettes. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: #f4f6f1;
+  --foreground: #102a2a;
 }
 
 @theme inline {
@@ -10,13 +14,6 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
@@ -182,7 +179,7 @@ body{font-family:var(--font-geist-sans),Arial,sans-serif}
 .hms-workspace-header h1{color:#173b32}
 .hms-patient-portal{width:min(100%,65rem);margin-inline:auto;padding:clamp(1rem,4vw,2.5rem);color:var(--hms-ink);display:grid;gap:1.25rem}
 .hms-patient-portal nav button[aria-pressed="true"]{background:var(--hms-primary);color:#fff}
-@media(prefers-color-scheme:dark){.hms-patient-portal{color:var(--foreground)}}
+
 
 .hms-department #workspace-content { min-width: 0; }
 .hms-department #workspace-content > main { min-width: 0; }
@@ -212,3 +209,47 @@ body{font-family:var(--font-geist-sans),Arial,sans-serif}
 }
 .hms-view-tabs button:hover { border-color: var(--hms-primary); }
 .hms-view-tabs button[aria-pressed="true"] { background: var(--hms-primary); color: #fff; }
+
+/* Record and workflow links use the same secondary control across departments. */
+:is(main, #workspace-content) a:is([class*="text-blue-"], [class*="text-teal-"], [class*="text-emerald-"]):not(.hms-primary),
+:is(main, #workspace-content) nav:is([class*="text-blue-"], [class*="text-teal-"]) > a,
+.hms-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 2.25rem;
+  padding: .35rem .65rem;
+  border: 1px solid #b9cfc4;
+  border-radius: .55rem;
+  background: #f7fbf8;
+  color: var(--hms-primary);
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+:is(main, #workspace-content) a:is([class*="text-blue-"], [class*="text-teal-"], [class*="text-emerald-"]):not(.hms-primary):hover,
+:is(main, #workspace-content) nav:is([class*="text-blue-"], [class*="text-teal-"]) > a:hover,
+.hms-action:hover { background: #e4f1e8; border-color: #7aac97; text-decoration: none; }
+:is(main, #workspace-content) nav > a[aria-current="page"], .hms-action[aria-current="page"] {
+  background: var(--hms-primary); border-color: var(--hms-primary); color: white;
+}
+.hms-patient-portal { min-height: 100svh; align-content: start; }
+.hms-patient-portal :is(input, select, textarea) { color: var(--hms-ink); }
+.hms-primary:disabled { cursor: not-allowed; }
+
+@media print {
+  :is(main, #workspace-content) a:is([class*="text-blue-"], [class*="text-teal-"], [class*="text-emerald-"]):not(.hms-primary),
+  .hms-action { display: inline; background: transparent; border: 0; padding: 0; }
+}
+
+:is(main, #workspace-content) :is(button, a):is(.bg-blue-600, .bg-blue-700, .bg-indigo-600, .bg-teal-600, .bg-teal-700) {
+  background-color: var(--hms-primary);
+}
+:is(main, #workspace-content) :is(button, a):is(.bg-blue-600, .bg-blue-700, .bg-indigo-600, .bg-teal-600, .bg-teal-700):hover {
+  background-color: #103f36;
+}
+main :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #19856a;
+  outline-offset: 2px;
+}

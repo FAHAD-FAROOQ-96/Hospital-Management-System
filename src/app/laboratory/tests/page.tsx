@@ -105,6 +105,7 @@ async function LaboratoryRequestsTable({
   if (q) {
     where.OR = [
       { testName: { contains: q } },
+      { specimen: { identifier: { contains: q } } },
       { doctor: { name: { contains: q } } },
       {
         prescription: {
@@ -318,7 +319,7 @@ export default async function LaboratoryTestsPage({
             type="text"
             name="q"
             defaultValue={q}
-            placeholder="Search patient, doctor, test, phone, CNIC..."
+            placeholder="Search patient, test, specimen ID, phone or CNIC"
             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
           />
 

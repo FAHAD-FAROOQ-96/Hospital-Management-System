@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { seedDepartmentSamples } from './seed-demo-departments.mjs';
 import { demoConfig, demoEmail, demoId, demoRoles } from './demo-config.mjs';
 
 const { database, password } = demoConfig();
@@ -59,6 +60,7 @@ try {
     });
     console.log('Created synthetic patients, appointments, catalogs, and role accounts.');
   }
+  await seedDepartmentSamples(prisma, now);
 } finally {
   await prisma.$disconnect();
 }

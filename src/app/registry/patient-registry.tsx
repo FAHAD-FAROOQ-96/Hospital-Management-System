@@ -12,7 +12,7 @@ const fields = [
   ['dateOfBirth', 'Date of birth', 'date', false], ['location', 'Address or location', 'text', false],
 ] as const;
 
-export default function PatientRegistry({ canReviewDuplicates, initialQuery }: { canReviewDuplicates: boolean; initialQuery: string }) {
+export default function PatientRegistry({ canReviewDuplicates, initialQuery, demo }: { canReviewDuplicates: boolean; initialQuery: string; demo: boolean }) {
   const [query, setQuery] = useState({ q: initialQuery, page: 1 });
   const [patients, setPatients] = useState<Patient[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -83,6 +83,7 @@ export default function PatientRegistry({ canReviewDuplicates, initialQuery }: {
       </div>
       <div className="flex gap-4"><button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white" type="submit">Save patient</button><button disabled={busy} type="button" onClick={() => setSelected(null)}>Close</button></div>
     </form>}
+    {demo && <p className="text-sm">Try searching for <Link className="hms-action" href="/registry?q=Demo">Demo</Link> or <Link className="hms-action" href="/registry?q=Zara">Zara</Link>.</p>}
     <form className="flex gap-2" onSubmit={event => { event.preventDefault(); setQuery({ q: String(new FormData(event.currentTarget).get('q')), page: 1 }); }}>
       <input className="flex-1 rounded border p-2" name="q" defaultValue={initialQuery} aria-label="Name, patient number, phone, or CNIC" placeholder="Name, patient number, phone, or CNIC" />
       <button className="rounded border px-4" type="submit">Search</button>

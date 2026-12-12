@@ -48,7 +48,7 @@ The existing SMS worker can run separately when the app is configured outside de
 
 Connect the GitHub repository in a Render account and create a Blueprint using the included `render.yaml`. It selects a free web service and generates both secrets. Retrieve the demo password from the service's environment and distribute it privately. After the service is ready, open the generated URL and check `/api/health`. Free Render files reset on redeploy or spin-down, so the demo returns to its starter data. Use the persistent VM for a shared demo that needs to retain edits. [Render Blueprints](https://render.com/docs/infrastructure-as-code) · [Free web service storage](https://render.com/docs/free)
 
-Demo sign-in addresses are `admin@hms.example.test`, `reception@hms.example.test`, `doctor@hms.example.test`, `covering-doctor@hms.example.test`, `nurse@hms.example.test`, `lab@hms.example.test`, `pharmacy@hms.example.test`, and `patient@hms.example.test`. They share the deployment's demo password.
+Demo sign-in addresses are `admin@hms.example.test`, `reception@hms.example.test`, `doctor@hms.example.test`, `covering-doctor@hms.example.test`, `nurse@hms.example.test`, `lab@hms.example.test`, `pharmacy@hms.example.test`, and `patient@hms.example.test`. They share the deployment's demo password. Start with **Demo** in patient and catalog searches, **Zara** in the registry, then **Check duplicates**, **DEMO-SPEC-001** or **Demo Lab Panel** in laboratory records, and **DEMO-UNIT-001** in blood inventory. The seeded patient account has example results, receipts and a discharge summary. A newly registered account still requires its own enrollment code. All examples are synthetic.
 
 ## Back up and restore SQLite
 
