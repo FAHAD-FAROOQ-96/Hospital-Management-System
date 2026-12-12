@@ -233,20 +233,9 @@ export default function PrescriptionPreviewPage() {
           Back
         </button>
 
-        <button
-          onClick={() => router.push(`/prescriptions/new`)}
-          className="flex items-center gap-2 px-4 py-2 border border-teal-300 rounded-lg text-teal-700 font-medium bg-white hover:bg-teal-50 transition-colors shadow-sm"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-            />
-          </svg>
-          Edit Prescription
-        </button>
+        <a href="#prescription-addenda" className="hms-tertiary">
+          Signed addenda
+        </a>
 
         <div className="ml-auto flex gap-3">
           <button
@@ -289,7 +278,7 @@ export default function PrescriptionPreviewPage() {
         id="prescription-document"
         className="bg-white max-w-4xl mx-auto shadow-xl rounded-xl overflow-hidden print:shadow-none print:rounded-none print:max-w-none"
       >
-        <PrescriptionAddenda id={prescription.id} />
+        <div id="prescription-addenda"><PrescriptionAddenda id={prescription.id} /></div>
         {/* ── HOSPITAL HEADER ─────────────────────────────────────────────── */}
         <div className="bg-gradient-to-r from-teal-700 to-teal-600 text-white px-8 py-6 print-section">
           <div className="flex items-center gap-6">

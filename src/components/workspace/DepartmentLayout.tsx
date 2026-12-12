@@ -16,6 +16,7 @@ import { imagingReaders } from '@/lib/radiology';
 const sections: { title: string; links: [string, string, readonly string[]][] }[] = [
   { title: 'Patient services', links: [
     ['Appointments', '/appointments', bookingRoles],
+    ['Book appointment', '/appointments/new', bookingRoles],
     ['Patient registry', '/registry', bookingRoles],
     ['Care and beds', '/care', careRoles],
     ['Outpatient vitals', '/outpatient/vitals', ['NURSE']],
@@ -31,12 +32,15 @@ const sections: { title: string; links: [string, string, readonly string[]][] }[
   ] },
   { title: 'Operations', links: [
     ['Billing', '/billing', bookingRoles],
+    ['Cashier reconciliation', '/billing/cashier', bookingRoles],
     ['Pharmacy', '/pharmacy', pharmacyRoles],
+    ['Pharmacy batches', '/pharmacy/batches', pharmacyRoles],
     ['Facilities', '/facilities', staffRoles],
     ['Patient transfers', '/facilities/transfers', ['DOCTOR']],
     ['Staff roster', '/operations/roster', staffRoles],
     ['Incidents', '/operations/incidents', staffRoles],
     ['Management reports', '/operations/reports', managers],
+    ['Portal enrollment', '/operations/enrollment', managers],
   ] },
 ];
 

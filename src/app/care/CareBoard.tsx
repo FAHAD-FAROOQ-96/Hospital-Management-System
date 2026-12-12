@@ -64,7 +64,8 @@ export default function CareBoard({ role, initialPatientId, initialIcu }: { role
       {(role === 'DOCTOR' || role === 'NURSE') && <Link href="/blood-bank" className="text-blue-700 underline">Blood bank</Link>}
       <button className="rounded border px-3 py-2" type="button" onClick={() => refresh(value => value + 1)}>Refresh</button>
     </header>
-    <nav aria-label="Care views" className="flex flex-wrap gap-2">{tabs.map(([value, label]) => <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)} className={`rounded border px-3 py-2 ${tab === value ? 'bg-blue-700 text-white' : 'bg-white'}`}>{label}</button>)}</nav>
+    <nav aria-label="Care views" className="hms-view-tabs">{tabs.map(([value, label]) => <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}</nav>
+    {!board && !error && <p role="status">Loading the care board…</p>}
     {error && <p role="alert" className="rounded bg-red-50 p-3 text-red-900">{error}</p>}
     {tab === 'icu' && <section className={panel}><h2 className="font-semibold">ICU capacity</h2>
       {icuWards.length > 0 ? <ul className="space-y-1">{icuWards.map(ward => <li key={ward.id}><strong>{ward.name}</strong>

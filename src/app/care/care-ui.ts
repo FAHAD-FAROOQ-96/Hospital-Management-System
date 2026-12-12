@@ -1,8 +1,8 @@
 import { hospitalTimeZone } from '@/modules/appointment/calendar';
 
-export const input = 'block w-full rounded border bg-white p-2 text-gray-900';
-export const primary = 'rounded bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-50';
-export const panel = 'space-y-3 rounded border bg-white p-4';
+export const input = 'block w-full rounded-lg border border-[#b8cbc1] bg-white px-3 py-2 text-gray-900';
+export const primary = 'hms-primary';
+export const panel = 'hms-data-card space-y-3';
 
 export type Patient = { id: number; firstName: string | null; lastName: string | null };
 type WardIdentity = { id: number; name: string; kind: string };

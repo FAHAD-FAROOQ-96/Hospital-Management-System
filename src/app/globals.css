@@ -199,3 +199,16 @@ body{font-family:var(--font-geist-sans),Arial,sans-serif}
   .hms-department #workspace-content > main { padding-inline: 1rem; }
 }
 .hms-status-page h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; }
+
+.hms-view-tabs { display: flex; flex-wrap: wrap; gap: .45rem; }
+.hms-view-tabs button {
+  border: 1px solid var(--hms-line);
+  border-radius: .65rem;
+  background: #fff;
+  padding: .55rem .85rem;
+  color: var(--hms-ink);
+  font-size: .875rem;
+  font-weight: 600;
+}
+.hms-view-tabs button:hover { border-color: var(--hms-primary); }
+.hms-view-tabs button[aria-pressed="true"] { background: var(--hms-primary); color: #fff; }
