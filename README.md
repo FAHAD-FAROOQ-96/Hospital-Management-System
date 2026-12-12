@@ -8,7 +8,7 @@ A single-hospital management application for reception, clinicians, laboratory s
 
 | Workspace | Features |
 | --- | --- |
-| Reception | Patient registry and search, repeat visits, doctor availability, booking conflict checks, rescheduling, cancellation, and check-in |
+| Reception | Patient registry and search, administrator duplicate review and merge, repeat visits, doctor availability, booking conflict checks, rescheduling, cancellation, and check-in |
 | Clinical care | Doctor schedules, patient history, outpatient vitals and corrections, longitudinal allergies, signed encounter notes and amendments, prescriptions, referrals, and lab orders |
 | Laboratory | Unique specimen IDs, internal processing, external referrals, result release, versioned report corrections, and critical-result acknowledgement |
 | Radiology | Outpatient and inpatient imaging orders, scheduling, accession tracking, study viewer links, radiologist sign-off, and released reports |
@@ -69,6 +69,10 @@ The regression tests use in-memory SQLite databases and synthetic records. The r
 | [src/modules](src/modules) | Patient, appointment, prescription, and inventory logic |
 | [prisma](prisma) | Database schema and migrations |
 | [scripts](scripts) | Administrator bootstrap and migration regression tests |
+
+## Patient duplicate review
+
+Administrators can compare possible duplicates from the registry, record that two patients are distinct, or merge a verified duplicate into a surviving record. Earlier patient numbers remain searchable, and clinical and payment records retain their identifiers. See the [duplicate review guide](docs/patient-duplicates.md).
 
 ## Inpatient medication and billing
 

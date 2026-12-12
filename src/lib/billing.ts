@@ -5,6 +5,7 @@ import { bookingRoles } from '@/lib/record-access';
 import { z } from 'zod';
 import { invoiceTotals, paymentRemaining } from '@/lib/billing-balances';
 import { activeCashierShift } from '@/lib/cashier-ledger';
+import { activePatient } from '@/modules/patient/canonical-patient';
 
 export const billingRoles = bookingRoles;
 const id = z.number().int().positive();
@@ -15,7 +16,7 @@ export const invoiceLedger = { lines: { include: { credits: true } }, payments: 
 const ledger = invoiceLedger;
 type Charge = { sourceKey: string; description: string; amountMinor: number | null };
 export function patientInvoiceScope(userId: string): Prisma.InvoiceWhereInput {
-  const patient = { portalLink: { userId, enabled: true } };
+  const patient = { ...activePatient, portalLink: { userId, enabled: true } };
   return { OR: [{ appointment: { patient } }, { careStay: { patient } }] };
 }
 export const billingAction = z.discriminatedUnion('action', [

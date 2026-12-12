@@ -12,8 +12,8 @@ const fields = [
   ['dateOfBirth', 'Date of birth', 'date', false], ['location', 'Address or location', 'text', false],
 ] as const;
 
-export default function PatientRegistry() {
-  const [query, setQuery] = useState({ q: '', page: 1 });
+export default function PatientRegistry({ canReviewDuplicates, initialQuery }: { canReviewDuplicates: boolean; initialQuery: string }) {
+  const [query, setQuery] = useState({ q: initialQuery, page: 1 });
   const [patients, setPatients] = useState<Patient[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [version, reload] = useState(0);
@@ -67,6 +67,7 @@ export default function PatientRegistry() {
 
   return <main className="mx-auto max-w-5xl space-y-5 p-6 text-gray-900">
     <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold">Patient registry</h1>
+      {canReviewDuplicates && <Link href="/registry/duplicates" className="text-blue-700 underline">Review duplicate records</Link>}
       <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white" type="button" onClick={() => { setSelected(blank); setError(''); }}>Register patient</button></div>
     {error && <p role="alert" className="rounded bg-red-50 p-3 text-red-900">{error}</p>}
     {feedback && <p role="status" className="rounded bg-green-50 p-3">{feedback}</p>}
@@ -83,12 +84,12 @@ export default function PatientRegistry() {
       <div className="flex gap-4"><button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white" type="submit">Save patient</button><button disabled={busy} type="button" onClick={() => setSelected(null)}>Close</button></div>
     </form>}
     <form className="flex gap-2" onSubmit={event => { event.preventDefault(); setQuery({ q: String(new FormData(event.currentTarget).get('q')), page: 1 }); }}>
-      <input className="flex-1 rounded border p-2" name="q" aria-label="Name, patient number, phone, or CNIC" placeholder="Name, patient number, phone, or CNIC" />
+      <input className="flex-1 rounded border p-2" name="q" defaultValue={initialQuery} aria-label="Name, patient number, phone, or CNIC" placeholder="Name, patient number, phone, or CNIC" />
       <button className="rounded border px-4" type="submit">Search</button>
     </form>
     <div className="overflow-x-auto rounded border bg-white"><table className="w-full text-left">
       <thead><tr className="bg-gray-50"><th className="p-3">Patient number</th><th className="p-3">Name</th><th className="p-3">Phone</th><th className="p-3">Actions</th></tr></thead>
-      <tbody>{patients.map(patient => <tr key={patient.id} className="border-t"><td className="p-3">PAT-{String(patient.id).padStart(5, '0')}</td><td className="p-3">{[patient.firstName, patient.lastName].filter(Boolean).join(' ') || 'Name needed'}</td><td className="p-3">{patient.phone || '—'}</td><td className="space-x-3 p-3"><button type="button" disabled={busy} onClick={() => void edit(patient.id)} className="text-blue-700">Edit</button><Link className="text-blue-700" href={`/appointments/new?patientId=${patient.id}`}>Book appointment</Link><Link className="text-blue-700" href={`/care?patientId=${patient.id}`}>Open care episode</Link></td></tr>)}</tbody>
+      <tbody>{patients.map(patient => <tr key={patient.id} className="border-t"><td className="p-3">PAT-{String(patient.id).padStart(5, '0')}</td><td className="p-3">{[patient.firstName, patient.lastName].filter(Boolean).join(' ') || 'Name needed'}</td><td className="p-3">{patient.phone || '—'}</td><td className="space-x-3 p-3"><button type="button" disabled={busy} onClick={() => void edit(patient.id)} className="text-blue-700">Edit</button><Link className="text-blue-700" href={`/appointments/new?patientId=${patient.id}`}>Book appointment</Link><Link className="text-blue-700" href={`/care?patientId=${patient.id}`}>Open care episode</Link>{canReviewDuplicates && <Link className="text-blue-700" href={`/registry/duplicates?source=${patient.id}`}>Check duplicates</Link>}</td></tr>)}</tbody>
     </table>{!patients.length && <p className="p-4">No patients found.</p>}</div>
     <div className="flex gap-4"><button type="button" disabled={query.page === 1} className="disabled:opacity-50" onClick={() => setQuery({ ...query, page: query.page - 1 })}>Previous</button><span>Page {query.page}</span><button type="button" disabled={!hasMore} className="disabled:opacity-50" onClick={() => setQuery({ ...query, page: query.page + 1 })}>Next</button></div>
   </main>;

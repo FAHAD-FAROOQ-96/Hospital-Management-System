@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '@/lib/dbConnect';
+import { canonicalPatientId } from '@/modules/patient/canonical-patient';
 import { OutpatientError } from '@/lib/outpatient-errors';
 import { invoiceLedger } from '@/lib/billing';
 import { invoiceTotals } from '@/lib/billing-balances';
@@ -33,7 +34,9 @@ function serviceIdentity(invoice: Encounter) {
     day: invoice.appointment?.appointmentDate?.toISOString().slice(0, 10) ?? hospitalDate(invoice.appointment?.createdAt ?? invoice.careStay?.admittedAt ?? invoice.careStay?.arrivedAt ?? invoice.createdAt) };
 }
 
-export async function readPayerWorkspace(invoiceId?: number, patientId?: number) {
+export async function readPayerWorkspace(invoiceId?: number, requestedPatientId?: number) {
+  const patientId = requestedPatientId ? await canonicalPatientId(prisma, requestedPatientId) : undefined;
+  if (requestedPatientId && !patientId) throw new OutpatientError('Patient not found.', 404);
   const [invoice, payers, claims] = await Promise.all([
     invoiceId ? prisma.invoice.findUnique({ where: { id: invoiceId }, include: { ...encounter, ...invoiceLedger } }) : null,
     prisma.payer.findMany({ orderBy: { name: 'asc' } }),
@@ -65,10 +68,11 @@ export async function changePayer(actor: Actor, input: z.infer<typeof payerChang
       }
       if (input.action === 'coverage') {
         if (input.validTo && input.validTo < input.validFrom) throw new OutpatientError('Coverage end cannot precede its start.', 400);
-        if (!await tx.patient.findUnique({ where: { id: input.patientId }, select: { id: true } })) throw new OutpatientError('Patient not found.', 404);
+        const patientId = await canonicalPatientId(tx, input.patientId);
+        if (!patientId) throw new OutpatientError('Patient not found.', 404);
         if (!await tx.payer.findFirst({ where: { id: input.payerId, active: true } })) throw new OutpatientError('Choose an active payer.');
-        if (await tx.payerCoverage.findFirst({ where: { patientId: input.patientId, payerId: input.payerId, memberRef: input.memberRef, active: true } })) throw new OutpatientError('This coverage already exists.');
-        return tx.payerCoverage.create({ data: { patientId: input.patientId, payerId: input.payerId, memberRef: input.memberRef, validFrom: input.validFrom, validTo: input.validTo || null } });
+        if (await tx.payerCoverage.findFirst({ where: { patientId, payerId: input.payerId, memberRef: input.memberRef, active: true } })) throw new OutpatientError('This coverage already exists.');
+        return tx.payerCoverage.create({ data: { patientId, payerId: input.payerId, memberRef: input.memberRef, validFrom: input.validFrom, validTo: input.validTo || null } });
       }
       if (input.action === 'coverage-active') {
         const result = await tx.payerCoverage.updateMany({ where: { id: input.id }, data: { active: input.active } });

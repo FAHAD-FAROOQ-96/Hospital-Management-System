@@ -151,8 +151,42 @@ model Patient {
   maternityBirth   MaternityBirth?
   bloodRequests    BloodRequest[]
   facilityIdentity FacilityPatientIdentity?
+  mergeAsSource    PatientMerge? @relation("PatientMergeSource")
+  mergedPatients   PatientMerge[] @relation("PatientMergeTarget")
+  duplicateLower   PatientDuplicateDismissal[] @relation("DuplicateLower")
+  duplicateHigher  PatientDuplicateDismissal[] @relation("DuplicateHigher")
 
   @@index([phone])
+}
+
+model PatientMerge {
+  sourceId    Int @id
+  targetId    Int
+  actorId     String
+  actorName   String
+  reason      String
+  snapshot    String
+  requestKey  String @unique
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+  source      Patient @relation("PatientMergeSource", fields: [sourceId], references: [id], onDelete: Restrict)
+  target      Patient @relation("PatientMergeTarget", fields: [targetId], references: [id], onDelete: Restrict)
+
+  @@index([targetId])
+}
+
+model PatientDuplicateDismissal {
+  lowerId   Int
+  higherId  Int
+  actorId   String
+  actorName String
+  reason    String
+  createdAt DateTime @default(now())
+  lower     Patient @relation("DuplicateLower", fields: [lowerId], references: [id], onDelete: Restrict)
+  higher    Patient @relation("DuplicateHigher", fields: [higherId], references: [id], onDelete: Restrict)
+
+  @@id([lowerId, higherId])
+  @@index([higherId])
 }
 
 model OutpatientVital {

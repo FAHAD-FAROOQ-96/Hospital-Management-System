@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
+import { activePatient } from '@/modules/patient/canonical-patient';
 import prisma from '@/lib/dbConnect';
 import { authorizeRoleApi } from '@/lib/server-auth';
 import { managers, positiveId } from '@/lib/hospital-operations';
@@ -20,7 +22,11 @@ const change = z.discriminatedUnion('action', [
 export async function GET() {
   const { denied, user } = await authorizeRoleApi(...allowed);
   if (denied) return denied;
-  const linked = await prisma.patientPortalLink.findUnique({ where: { userId: user.id, enabled: true }, select: {
+  return prisma.$transaction(tx => readPortal(tx, user.id));
+}
+
+async function readPortal(tx: Prisma.TransactionClient, userId: string) {
+  const linked = await tx.patientPortalLink.findUnique({ where: { userId, enabled: true, patient: activePatient }, select: {
     patient: { select: {
       id: true, firstName: true, lastName: true,
       appointments: { take: 50, orderBy: [{ appointmentDate: 'desc' }, { id: 'desc' }], select: { id: true, appointmentType: true, appointmentDate: true, appointmentTime: true, status: true, doctor: { select: { name: true } } } },
@@ -36,11 +42,11 @@ export async function GET() {
   } });
   if (!linked) return NextResponse.json({ patient: null }, privateResponse);
   const [invoices, imaging] = await Promise.all([
-    prisma.invoice.findMany({ where: patientInvoiceScope(user.id), take: 50, orderBy: { id: 'desc' }, select: {
+    tx.invoice.findMany({ where: patientInvoiceScope(userId), take: 50, orderBy: { id: 'desc' }, select: {
     id: true, totalMinor: true, careStayId: true, lines: { select: { credits: { select: { amountMinor: true } } } }, payments: { select: { id: true, amountMinor: true, refunds: { select: { id: true, amountMinor: true } } } },
     payerClaim: { select: { status: true, approvedMinor: true, payments: { select: { amountMinor: true } } } },
     } }),
-    prisma.imagingOrder.findMany({ where: { status: 'RELEASED', OR: [
+    tx.imagingOrder.findMany({ where: { status: 'RELEASED', OR: [
       { appointment: { patientId: linked.patient.id } }, { careStay: { patientId: linked.patient.id } },
     ] }, take: 50, orderBy: { id: 'desc' }, select: { id: true, study: true, modality: true, findings: true, impression: true, releasedAt: true, releasedByName: true } }),
   ]);
@@ -70,7 +76,8 @@ export async function POST(request: Request) {
     return NextResponse.json(await prisma.$transaction(async tx => {
       if (selected.action === 'claim') {
         const grant = await tx.patientPortalInvite.findUnique({ where: { tokenHash: hash(selected.code) } });
-        if (!grant || grant.userId !== user.id || grant.expiresAt <= new Date()) throw new OutpatientError('This enrollment code is invalid or has expired.', 400);
+        if (!grant || grant.userId !== user.id || grant.expiresAt <= new Date() ||
+            !await tx.patient.findUnique({ where: { id: grant.patientId, ...activePatient }, select: { id: true } })) throw new OutpatientError('This enrollment code is invalid or has expired.', 400);
         const priorUser = await tx.patientPortalLink.findUnique({ where: { userId: user.id } });
         const priorPatient = await tx.patientPortalLink.findUnique({ where: { patientId: grant.patientId } });
         if ((priorUser && priorUser.patientId !== grant.patientId) || (priorPatient && priorPatient.userId !== user.id)) throw new OutpatientError('The account is already linked. Contact the hospital.');
@@ -79,7 +86,7 @@ export async function POST(request: Request) {
         await tx.patientPortalInvite.delete({ where: { patientId: grant.patientId } });
         return { linked: true };
       }
-      if (!await tx.patient.findUnique({ where: { id: selected.patientId }, select: { id: true } })) throw new OutpatientError('Patient not found.', 404);
+      if (!await tx.patient.findUnique({ where: { id: selected.patientId, ...activePatient }, select: { id: true } })) throw new OutpatientError('Patient not found.', 404);
       if (selected.action === 'disable') {
         await tx.patientPortalInvite.deleteMany({ where: { patientId: selected.patientId } });
         await tx.patientPortalLink.updateMany({ where: { patientId: selected.patientId }, data: { enabled: false } });

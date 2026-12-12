@@ -1,4 +1,5 @@
 import prisma from '@/lib/dbConnect';
+import { canonicalPatientId } from './canonical-patient';
 import { patientReadScope } from '@/lib/record-access';
 import { hospitalDate } from '@/modules/appointment/calendar';
 
@@ -9,7 +10,9 @@ import { hospitalDate } from '@/modules/appointment/calendar';
  * - All prescriptions (including medicines and tests)
  * - All lab test requests (including results)
  */
-export async function getPatientHistory(patientId: number, doctorUserId: string) {
+export async function getPatientHistory(requestedId: number, doctorUserId: string) {
+  const patientId = await canonicalPatientId(prisma, requestedId);
+  if (!patientId) return null;
   const patient = await prisma.patient.findUnique({
     where: { id: patientId, AND: [patientReadScope({ id: doctorUserId, role: 'DOCTOR' })] },
     select: { firstName: true, lastName: true, gender: true, phone: true, cnic: true, dateOfBirth: true },

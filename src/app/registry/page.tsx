@@ -1,8 +1,9 @@
 import { requireRole } from '@/lib/server-auth';
 import { bookingRoles } from '@/lib/record-access';
+import { isManager } from '@/lib/hospital-operations';
 import PatientRegistry from './patient-registry';
 
-export default async function RegistryPage() {
-  await requireRole(...bookingRoles);
-  return <PatientRegistry />;
+export default async function RegistryPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { user } = await requireRole(...bookingRoles);
+  return <PatientRegistry canReviewDuplicates={isManager(user.role)} initialQuery={(await searchParams).q?.slice(0, 120) ?? ''} />;
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import prisma from '@/lib/dbConnect';
+import { canonicalPatientId } from '@/modules/patient/canonical-patient';
 import { changeCareStay, doctorScope, type CareActor } from '@/lib/care';
 import { facilityCode, facilityPeers, localFacility } from '@/lib/facility-config';
 import { handoffSchema, openPacket, peerFor, receiptSchema, sealPacket } from '@/lib/facility-packets';
@@ -118,8 +119,11 @@ export async function writeTransfer(actor: CareActor, input: z.infer<typeof tran
     const doctor = await tx.doctor.findUnique({ where: { userId: actor.id }, select: { id: true } });
     if (!doctor) throw new OutpatientError('Create your local doctor profile before receiving a transfer.');
     const existing = await tx.facilityPatientIdentity.findUnique({ where: { key: payload.identity }, select: { patientId: true } });
-    if (existing && input.patientId && existing.patientId !== input.patientId) throw new OutpatientError('This transfer identity already belongs to another local patient.');
-    let patientId = existing?.patientId ?? input.patientId;
+    const known = existing ? await canonicalPatientId(tx, existing.patientId) : null;
+    const selected = input.patientId ? await canonicalPatientId(tx, input.patientId) : null;
+    if ((existing && !known) || (input.patientId && !selected)) throw new OutpatientError('Local patient not found.', 404);
+    if (known && selected && known !== selected) throw new OutpatientError('This transfer identity already belongs to another local patient.');
+    let patientId = known ?? selected;
     if (patientId && !existing) {
       const patient = await tx.patient.findUnique({ where: { id: patientId }, select: {
         firstName: true, lastName: true, dateOfBirth: true, facilityIdentity: { select: { key: true } },

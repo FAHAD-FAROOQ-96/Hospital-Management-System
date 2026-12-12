@@ -455,3 +455,59 @@ test('cashier closeout keeps old ledgers and freezes shift totals and attributed
   assert.throws(() => db.exec("UPDATE CashierShiftReview SET note = 'changed' WHERE shiftId = 1"), /append-only/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
+
+test('duplicate review preserves existing history and only permits audited identity changes', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, '20261212000700_cashier_closeout');
+  const visit = addVisit(db, '00000001601', null);
+  const maternityVisit = addVisit(db, '00000001602', null);
+  db.exec(`
+    INSERT INTO Patient (id, firstName) VALUES (100, 'Archived'), (101, 'Survivor'), (102, 'Mother');
+    INSERT INTO Doctor (id, name) VALUES (100, 'Synthetic doctor');
+    INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+      VALUES ('duplicate-nurse', 'Synthetic nurse', 'duplicate-nurse@example.test', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+    UPDATE Appointment SET patientId = 100 WHERE id = ${visit};
+    UPDATE Appointment SET patientId = 102 WHERE id = ${maternityVisit};
+    INSERT INTO Invoice (id, appointmentId, patientName, actorId, totalMinor) VALUES (100, ${visit}, 'Archived', 'billing', 1000);
+    INSERT INTO InvoicePayment (id, invoiceId, amountMinor, method, actorId, requestKey)
+      VALUES (100, 100, 1000, 'CASH', 'billing', 'duplicate-payment');
+    INSERT INTO OperatingTheatre (id, name) VALUES (100, 'Synthetic theatre');
+    INSERT INTO TheatreCase (id, theatreId, patientId, appointmentId, surgeonId, nurseId, procedure, priority, startsAt, endsAt)
+      VALUES (100, 100, 100, ${visit}, 100, 'duplicate-nurse', 'Synthetic case', 'ELECTIVE', 10, 20);
+    INSERT INTO MaternityCase (id, patientId, doctorId, nurseId, appointmentId)
+      VALUES (100, 102, 100, 'duplicate-nurse', ${maternityVisit});
+    INSERT INTO MaternityBirth (id, caseId, sequence, birthAt, outcome, sex, newbornId, firstName, lastName)
+      VALUES (100, 100, 1, CURRENT_TIMESTAMP, 'LIVE_BIRTH', 'OTHER', 100, 'Synthetic', 'Newborn');
+  `);
+  const tables = ['Patient', 'Appointment', 'Invoice', 'InvoicePayment', 'TheatreCase', 'MaternityBirth'];
+  const history = () => tables.map(table => db.prepare(`SELECT * FROM "${table}" ORDER BY id`).all());
+  const before = history();
+  const migration = '20261212000800_patient_duplicate_review';
+  applyThrough(db, migration, migration);
+  assert.deepEqual(history(), before);
+  assert.throws(() => db.exec('UPDATE TheatreCase SET patientId = 101 WHERE id = 100'), /encounter is immutable/);
+  assert.throws(() => db.exec('UPDATE MaternityBirth SET newbornId = 101 WHERE id = 100'), /append-only/);
+  db.exec(`
+    BEGIN;
+    INSERT INTO PatientMerge (sourceId, targetId, actorId, actorName, reason, snapshot, requestKey)
+      VALUES (100, 101, 'admin', 'Synthetic admin', 'Verified identity', '{}', 'merge-test');
+  `);
+  assert.throws(() => db.exec('UPDATE PatientMerge SET completedAt = CURRENT_TIMESTAMP WHERE sourceId = 100'), /after moving patient links/);
+  db.exec(`UPDATE Appointment SET patientId = 101 WHERE id = ${visit};
+    UPDATE TheatreCase SET patientId = 101 WHERE id = 100;`);
+  assert.throws(() => db.exec("UPDATE MaternityBirth SET newbornId = 101, note = 'Altered' WHERE id = 100"), /append-only/);
+  db.exec(`
+    UPDATE MaternityBirth SET newbornId = 101 WHERE id = 100;
+    UPDATE PatientMerge SET completedAt = CURRENT_TIMESTAMP WHERE sourceId = 100;
+    COMMIT;
+  `);
+  assert.deepEqual(db.prepare('SELECT * FROM InvoicePayment').all(), before[3]);
+  assert.deepEqual(db.prepare('SELECT * FROM Invoice').all(), before[2]);
+  assert.deepEqual({ ...db.prepare('SELECT * FROM MaternityBirth').get() }, { ...before[5][0], newbornId: 101 });
+  assert.deepEqual({ ...db.prepare('SELECT * FROM TheatreCase').get() }, { ...before[4][0], patientId: 101 });
+  assert.throws(() => db.exec(`UPDATE Appointment SET patientId = 100 WHERE id = ${visit}`), /surviving patient/);
+  assert.throws(() => db.exec("UPDATE Patient SET firstName = 'Changed' WHERE id = 100"), /profiles are retained/);
+  assert.throws(() => db.exec('DELETE FROM PatientMerge WHERE sourceId = 100'), /history is retained/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});

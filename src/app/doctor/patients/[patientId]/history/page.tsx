@@ -16,15 +16,16 @@ export default async function PatientHistoryPage(props: {
   const params = await props.params;
   const searchParams = await props.searchParams;
 
-  const patientId = parseInt(params.patientId, 10);
-  if (isNaN(patientId)) {
+  const requestedPatientId = Number(params.patientId);
+  if (!Number.isSafeInteger(requestedPatientId) || requestedPatientId < 1) {
     notFound();
   }
 
-  const history = await getPatientHistory(patientId, user.id);
+  const history = await getPatientHistory(requestedPatientId, user.id);
   const currentTab = searchParams.tab || "overview";
 
   if (!history) notFound();
+  const { patientId } = history;
   const allergies = await prisma.patientAllergy.findMany({
     where: { patientId, resolution: null }, select: clinicalAllergies, orderBy: { id: 'desc' },
   });

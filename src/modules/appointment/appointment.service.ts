@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/dbConnect';
+import { canonicalPatientId } from '@/modules/patient/canonical-patient';
 import { normalizeCnic } from '@/modules/patient/patient-identity';
 import { reserveSchedule, type Schedule } from './scheduling';
 
@@ -30,19 +31,20 @@ export const createAppointment = async (
       return tx.appointment.create({ data: { ...data, ...slot, patientId } });
     }
     if (selectedPatientId !== undefined) {
+      const patientId = await canonicalPatientId(tx, selectedPatientId);
+      if (!patientId) throw new PatientSelectionConflict('The selected patient no longer exists.');
       if (cnic) {
         const result = await tx.patient.updateMany({
-          where: { id: selectedPatientId, OR: [{ cnic: null }, { cnic }] },
+          where: { id: patientId, OR: [{ cnic: null }, { cnic }] },
           data: { cnic },
         });
         if (result.count !== 1) {
           throw new PatientSelectionConflict('The identity number does not match the selected patient.');
         }
-      } else if (!(await tx.patient.findUnique({ where: { id: selectedPatientId }, select: { id: true } }))) {
-        throw new PatientSelectionConflict('The selected patient no longer exists.');
+
       }
 
-      return book(selectedPatientId);
+      return book(patientId);
     }
 
     const { firstName, lastName, gender, phone, location } = data;

@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { activePatient } from '@/modules/patient/canonical-patient';
 
 type StaffUser = { id: string; role?: string | null };
 
@@ -18,16 +19,17 @@ export function appointmentReadScope(user: StaffUser): Prisma.AppointmentWhereIn
 }
 
 export function patientReadScope(user: StaffUser): Prisma.PatientWhereInput {
-  if (bookingRoles.some(role => role === user.role)) return {};
+  if (bookingRoles.some(role => role === user.role)) return activePatient;
   if (user.role === 'DOCTOR') {
     return {
+      ...activePatient,
       OR: [
         { appointments: { some: assignedAppointments(user.id) } },
         { prescriptions: { some: { doctor: { userId: user.id } } } },
       ],
     };
   }
-  if (user.role === 'LAB_TECHNICIAN') return { labTestRequests: { some: {} } };
+  if (user.role === 'LAB_TECHNICIAN') return { ...activePatient, labTestRequests: { some: {} } };
   return { id: { in: [] } };
 }
 

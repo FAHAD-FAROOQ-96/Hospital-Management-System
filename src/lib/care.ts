@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/dbConnect';
+import { canonicalPatientId } from '@/modules/patient/canonical-patient';
 import { OutpatientError } from '@/lib/outpatient-errors';
 import { openTheatreStatuses } from '@/lib/theatre';
 import { openBloodStatuses } from '@/lib/blood-bank';
@@ -73,12 +74,13 @@ async function verifyDoctor(tx: Prisma.TransactionClient, doctorId?: number) {
 
 export async function openCareStay(actor: CareActor, input: z.infer<typeof intakeSchema>) {
   return prisma.$transaction(async tx => {
-    if (!await tx.patient.findUnique({ where: { id: input.patientId }, select: { id: true } })) throw new OutpatientError('Patient not found.', 404);
-    if (await tx.careStay.findFirst({ where: { patientId: input.patientId, endedAt: null }, select: { id: true } })) {
+    const patientId = await canonicalPatientId(tx, input.patientId);
+    if (!patientId) throw new OutpatientError('Patient not found.', 404);
+    if (await tx.careStay.findFirst({ where: { patientId, endedAt: null }, select: { id: true } })) {
       throw new OutpatientError('This patient already has an open care episode.');
     }
     await verifyDoctor(tx, input.doctorId);
-    const stay = await tx.careStay.create({ data: { patientId: input.patientId, doctorId: input.doctorId, source: input.source, arrivalReason: input.reason } });
+    const stay = await tx.careStay.create({ data: { patientId, doctorId: input.doctorId, source: input.source, arrivalReason: input.reason } });
     await record(tx, stay.id, actor, 'ARRIVAL', undefined, { doctorId: input.doctorId });
     return stay;
   });
