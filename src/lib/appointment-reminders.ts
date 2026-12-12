@@ -65,7 +65,7 @@ export async function setAppointmentSms(tx: Tx, visit: Visit, actorId: string, e
   await tx.appointmentEvent.create({ data: { appointmentId: visit.id, actorId, action: enabled ? 'sms-opt-in' : 'sms-opt-out' } });
 }
 
-export async function appointmentSmsChanged(tx: Tx, visit: Visit, action: 'reschedule' | 'cancel' | 'check-in' | 'complete') {
+export async function appointmentSmsChanged(tx: Tx, visit: Visit, action: 'reschedule' | 'cancel' | 'check-in' | 'complete' | 'no-show') {
   const prior = await tx.appointmentSmsPreference.findUnique({ where: { appointmentId: visit.id } });
   if (!prior?.enabled) return;
   await supersedeQueued(tx, visit.id, 'APPOINTMENT_CHANGED');

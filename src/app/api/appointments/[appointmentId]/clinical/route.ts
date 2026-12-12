@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { recordRead } from '@/lib/record-audit';
 import { authorizeRoleApi } from '@/lib/server-auth';
 import { clinicalChange, clinicalRoles, readClinical, writeClinical } from '@/lib/outpatient-clinical';
 import { outpatientErrorResponse } from '@/lib/outpatient-errors';
@@ -11,7 +12,11 @@ export async function GET(_: Request, { params }: Context) {
   if (denied) return denied;
   const id = Number((await params).appointmentId);
   if (!Number.isSafeInteger(id) || id < 1) return NextResponse.json({ error: 'Invalid appointment number.' }, { status: 400 });
-  try { return NextResponse.json(await readClinical(user, id), privateResponse); }
+  try {
+    const chart = await readClinical(user, id);
+    await recordRead(user, 'CLINICAL_CHART', id);
+    return NextResponse.json(chart, privateResponse);
+  }
   catch (error) { return outpatientErrorResponse(error); }
 }
 

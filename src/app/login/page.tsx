@@ -130,6 +130,7 @@ export default function LoginPage() {
             </button>
           </div>
         </form>
+        <Link href="/reset-password" className="block text-sm text-blue-700 dark:text-blue-300">Forgot password?</Link>
       </div>
     </div>
   );

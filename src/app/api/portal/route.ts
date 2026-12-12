@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { recordRead } from '@/lib/record-audit';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -22,10 +23,11 @@ const change = z.discriminatedUnion('action', [
 export async function GET() {
   const { denied, user } = await authorizeRoleApi(...allowed);
   if (denied) return denied;
-  return prisma.$transaction(tx => readPortal(tx, user.id));
+  return prisma.$transaction(tx => readPortal(tx, user));
 }
 
-async function readPortal(tx: Prisma.TransactionClient, userId: string) {
+async function readPortal(tx: Prisma.TransactionClient, actor: { id: string; role?: string | null }) {
+  const userId = actor.id;
   const linked = await tx.patientPortalLink.findUnique({ where: { userId, enabled: true, patient: activePatient }, select: {
     patient: { select: {
       id: true, firstName: true, lastName: true,
@@ -41,6 +43,7 @@ async function readPortal(tx: Prisma.TransactionClient, userId: string) {
     } },
   } });
   if (!linked) return NextResponse.json({ patient: null }, privateResponse);
+  await recordRead(actor, 'PORTAL', linked.patient.id, tx);
   const [invoices, imaging] = await Promise.all([
     tx.invoice.findMany({ where: patientInvoiceScope(userId), take: 50, orderBy: { id: 'desc' }, select: {
     id: true, totalMinor: true, careStayId: true, lines: { select: { credits: { select: { amountMinor: true } } } }, payments: { select: { id: true, amountMinor: true, refunds: { select: { id: true, amountMinor: true } } } },

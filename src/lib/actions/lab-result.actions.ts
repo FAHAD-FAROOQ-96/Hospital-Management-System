@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { notFound } from 'next/navigation';
+import { recordRead } from '@/lib/record-audit';
 import prisma from '@/lib/dbConnect';
 import { requireRole } from '@/lib/server-auth';
 import { labReaderRoles, labReadScope, labStaffRoles } from '@/lib/record-access';
@@ -35,9 +36,10 @@ export async function getResultFormData(labTestRequestId: number): Promise<Resul
 
 
   const appointment = request.prescription?.appointment;
+  const template = request.templateSnapshot ? JSON.parse(request.templateSnapshot) as typeof request.laboratoryTest : request.laboratoryTest;
 
   const results: Record<string, string> = {};
-  for (const p of (request.laboratoryTest?.parameters ?? [])) results[p.id] = '';
+  for (const p of (template?.parameters ?? [])) results[p.id] = '';
   for (const r of request.results) if (r.value != null) results[r.parameterId] = r.value;
 
   return {
@@ -50,7 +52,7 @@ export async function getResultFormData(labTestRequestId: number): Promise<Resul
       gender: appointment?.gender ?? null,
     },
     doctor: { name: request.doctor?.name ?? null },
-    laboratoryTest: request.laboratoryTest as ResultFormData["laboratoryTest"],
+    laboratoryTest: template as ResultFormData["laboratoryTest"],
     testName: request.testName,
     specimenId: request.specimen?.identifier ?? null,
     results,
@@ -92,6 +94,7 @@ export async function getLabReport(id: number) {
   if (!request) notFound();
   const appointment = request.prescription.appointment;
   const { original, current, version } = readLabSnapshots(request);
+  await recordRead(user, 'LAB_REPORT', id);
   return {
     patientName: [appointment.firstName, appointment.lastName].join(' '),
     testName: current.name, status: request.status, rows: current.rows, textResult: current.textResult, resultNotes: current.notes,

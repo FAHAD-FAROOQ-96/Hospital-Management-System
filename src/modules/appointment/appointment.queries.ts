@@ -11,7 +11,7 @@ function todayBoundaries() {
 
 export function getAssignedAppointmentForOrder(appointmentId: number, userId: string) {
   return prisma.appointment.findUnique({
-    where: { id: appointmentId, AND: [assignedAppointments(userId)] },
+    where: { id: appointmentId, status: { notIn: ['CANCELLED', 'NO_SHOW'] }, AND: [assignedAppointments(userId)] },
     select: { id: true, patientId: true, doctorId: true },
   });
 }

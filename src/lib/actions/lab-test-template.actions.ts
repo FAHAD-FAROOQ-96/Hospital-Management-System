@@ -16,7 +16,7 @@ export async function getLaboratoryTests() {
   await requireLabAccess();
   const tests = await prisma.laboratoryTest.findMany({
     include: {
-      parameters: { orderBy: { displayOrder: 'asc' } },
+      parameters: { where: { retired: false }, orderBy: { displayOrder: 'asc' } },
       discountRules: { orderBy: { percent: 'asc' } },
     },
     orderBy: { createdAt: 'desc' },
@@ -29,7 +29,7 @@ export async function getLaboratoryTestById(id: string) {
   const test = await prisma.laboratoryTest.findUnique({
     where: { id },
     include: { 
-      parameters: { orderBy: { displayOrder: 'asc' } },
+      parameters: { where: { retired: false }, orderBy: { displayOrder: 'asc' } },
       discountRules: { orderBy: { percent: 'asc' } },
     },
   });
@@ -182,14 +182,7 @@ export async function updateTestParameter(parameterId: string, input: ParameterI
 export async function deleteTestParameter(parameterId: string) {
   await requireAdminOrSuperAdmin();
 
-  const resultCount = await prisma.testResultValue.count({ where: { parameterId } });
-  if (resultCount > 0) {
-    throw new Error(
-      'This parameter already has patient results recorded against it. Deactivate the test instead of deleting the parameter.',
-    );
-  }
-
-  await prisma.testParameter.delete({ where: { id: parameterId } });
+  await prisma.testParameter.update({ where: { id: parameterId }, data: { retired: true } });
   revalidatePath('/lab/tests');
 }
 

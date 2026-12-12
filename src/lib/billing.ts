@@ -42,7 +42,7 @@ export async function billableVisit(tx: Prisma.TransactionClient, appointmentId:
   if (!visit) throw new OutpatientError('Appointment not found.', 404);
   const amounts: Charge[] = [];
   const minor = (value: number | null) => value === null || !Number.isFinite(value) || value < 0 ? null : Math.round(value * 100);
-  if (visit.status !== 'CANCELLED') amounts.push({ sourceKey: `appointment:${visit.id}`, description: `Appointment · ${visit.appointmentType}`, amountMinor: minor(visit.fee) });
+  if (!['CANCELLED', 'NO_SHOW'].includes(visit.status)) amounts.push({ sourceKey: `appointment:${visit.id}`, description: `Appointment · ${visit.appointmentType}`, amountMinor: minor(visit.fee) });
   for (const lab of visit.prescription?.labTestRequests ?? []) amounts.push({ sourceKey: `lab:${lab.id}`, description: `Lab · ${lab.testName}`, amountMinor: minor(lab.finalPrice ?? lab.basePriceAtRequest) });
   for (const image of visit.imagingOrders) amounts.push({ sourceKey: `imaging:${image.id}`, description: `Imaging · ${image.study}`, amountMinor: image.priceMinor });
   for (const item of visit.prescription?.medicines ?? []) {

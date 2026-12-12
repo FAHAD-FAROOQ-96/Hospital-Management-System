@@ -51,6 +51,7 @@ export default function AppointmentActions({ visit, doctors = [], doctorView = f
         {scheduledToday && <button type="button" disabled={busy} onClick={() => void submit('check-in')}>Check in</button>}
         <button type="button" disabled={busy} onClick={() => setMode('reschedule')}>Reschedule</button>
         <button type="button" disabled={busy} onClick={() => setMode('cancel')}>Cancel appointment</button>
+        <button type="button" disabled={busy} onClick={() => setMode('no-show')}>Mark no-show</button>
         {reminders}
       </>}
     </div>
@@ -61,8 +62,8 @@ export default function AppointmentActions({ visit, doctors = [], doctorView = f
         </select></label>
         <label className="block">Date<input name="appointmentDate" type="date" min={hospitalDate()} required value={date} onChange={event => setDate(event.target.value)} className="block w-full rounded border p-1 bg-white text-gray-900" /></label>
         <SlotPicker key={`${doctorId}:${date}`} doctorId={doctorId} date={date} appointmentId={visit.id} />
-      </> : <label className="block">Cancellation reason<input name="reason" required maxLength={500} className="block w-full rounded border p-1 bg-white text-gray-900" /></label>}
-      <div className="flex gap-3"><button disabled={busy} className="font-semibold text-blue-700" type="submit">{mode === 'cancel' ? 'Confirm cancellation' : 'Save new time'}</button>
+      </> : <label className="block">{mode === 'no-show' ? 'No-show reason' : 'Cancellation reason'}<input name="reason" required maxLength={500} className="block w-full rounded border p-1 bg-white text-gray-900" /></label>}
+      <div className="flex gap-3"><button disabled={busy} className="font-semibold text-blue-700" type="submit">{mode === 'cancel' ? 'Confirm cancellation' : mode === 'no-show' ? 'Confirm no-show' : 'Save new time'}</button>
         <button disabled={busy} type="button" onClick={() => { setMode(''); setError(''); }}>Back</button></div>
     </form>}
     {error && <p role="alert" className="text-red-700">{error}</p>}

@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import prisma from '@/lib/dbConnect';
 
 // ---------------------------------------------------------------------------
 // Session helper
@@ -15,7 +16,11 @@ export async function getSession() {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
-  return session;
+  if (!session?.user) return null;
+  const account = await prisma.user.findUnique({ where: { id: session.user.id },
+    select: { role: true, status: true, banned: true, banExpires: true } });
+  if (!account || account.status !== 'ACTIVE' || (account.banned && (!account.banExpires || account.banExpires > new Date()))) return null;
+  return { ...session, user: { ...session.user, role: account.role ?? undefined } };
 }
 
 // ---------------------------------------------------------------------------

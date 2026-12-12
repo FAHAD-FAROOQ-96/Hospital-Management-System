@@ -54,6 +54,8 @@ try {
         appointmentDate: new Date(visitDate + 'T00:00:00Z'), appointmentTime: '10:00', createdByUserId: demoId('reception'),
       } });
       await tx.careWard.create({ data: { name: 'Demo Ward', kind: 'INPATIENT', beds: { create: { label: 'A' } } } });
+      await tx.externalLabPartner.create({ data: { name: 'Demo Reference Laboratory' } });
+      await tx.payer.createMany({ data: [{ name: 'Demo Health Plan', kind: 'INSURANCE' }, { name: 'Demo Employer', kind: 'CORPORATE' }] });
     });
     console.log('Created synthetic patients, appointments, catalogs, and role accounts.');
   }

@@ -30,10 +30,11 @@ export const reportSafetyChange = z.discriminatedUnion('action', [
 ]);
 
 export function readLabSnapshots(order: ReportOrder) {
+  const template = order.templateSnapshot ? JSON.parse(order.templateSnapshot) as typeof order.laboratoryTest : order.laboratoryTest;
   const snapshot = order.releasedReport ? JSON.parse(order.releasedReport) as Pick<Snapshot, 'name' | 'rows'> : null;
   const byParameter = new Map(order.results.map(row => [row.parameterId, row]));
-  const rows: SnapshotRow[] = snapshot?.rows ?? (order.laboratoryTest && order.results.length
-    ? order.laboratoryTest.parameters.map(parameter => {
+  const rows: SnapshotRow[] = snapshot?.rows ?? (template && order.results.length
+    ? template.parameters.map(parameter => {
       const result = byParameter.get(parameter.id);
       return { parameterName: parameter.name, unit: parameter.unit, referenceRange: parameter.referenceRange,
         resultType: parameter.resultType as ResultType, required: parameter.required, options: parameter.options,
@@ -44,7 +45,7 @@ export function readLabSnapshots(order: ReportOrder) {
     })));
   const initialRevision = order.reportRevisions.at(-1);
   const frozen = initialRevision ? (JSON.parse(initialRevision.snapshot) as { original?: Snapshot }).original : undefined;
-  const original = frozen ?? { name: snapshot?.name ?? order.laboratoryTest?.name ?? order.testName, rows,
+  const original = frozen ?? { name: snapshot?.name ?? template?.name ?? order.testName, rows,
     textResult: order.textResult, notes: order.resultNotes ?? order.result?.comment ?? null };
   const latest = order.reportRevisions[0];
   return { original, current: latest ? JSON.parse(latest.snapshot) as Snapshot : original, version: latest?.version ?? 1 };

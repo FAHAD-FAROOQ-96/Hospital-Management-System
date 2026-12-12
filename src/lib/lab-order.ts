@@ -24,7 +24,8 @@ export async function changeLabOrder(id: number, actorId: string, input: z.infer
       return tx.labTestRequest.update({ where: { id }, data: collect ? { status: 'SAMPLE_COLLECTED', sampleCollectedAt: new Date() } : { status: 'IN_PROGRESS' }, include: { specimen: true } });
     }
     if (order.status !== 'IN_PROGRESS') throw new OutpatientError('Start processing the sample before recording results. Released results are locked.');
-    const parameters = order.laboratoryTest?.parameters ?? [];
+    const template = order.templateSnapshot ? JSON.parse(order.templateSnapshot) as typeof order.laboratoryTest : order.laboratoryTest;
+    const parameters = template?.parameters ?? [];
     const values = new Map(input.values.map(item => [item.parameterId, item.value.trim()]));
     const release = input.action === 'release';
     if (values.size !== input.values.length || [...values.keys()].some(key => !parameters.some(p => p.id === key))) throw new OutpatientError('The result parameters do not match this order.', 400);
@@ -38,7 +39,7 @@ export async function changeLabOrder(id: number, actorId: string, input: z.infer
       throw new OutpatientError('Enter a result before releasing the report.', 400);
     }
     const discount = input.discountPercent ?? null;
-    if (discount !== null && (!order.laboratoryTest?.allowDiscount || !order.laboratoryTest.discountRules.some(rule => rule.percent === discount))) {
+    if (discount !== null && (!template?.allowDiscount || !template.discountRules.some(rule => rule.percent === discount))) {
       throw new OutpatientError('Choose an approved discount for this test.', 400);
     }
     const base = order.basePriceAtRequest;
@@ -61,7 +62,7 @@ export async function changeLabOrder(id: number, actorId: string, input: z.infer
       followUpDate: input.followUpDate ? new Date(input.followUpDate) : null,
       discountPercent: discount, discountAmount, finalPrice: base === null ? null : base - (discountAmount ?? 0),
       ...(release ? { status: 'COMPLETED', resultDate: new Date(), completedAt: new Date(), releasedById: actorId,
-        releasedReport: JSON.stringify({ name: order.laboratoryTest?.name ?? order.testName, rows: rows.length ? rows : legacyRows }) } : {}),
+        releasedReport: JSON.stringify({ name: template?.name ?? order.testName, rows: rows.length ? rows : legacyRows }) } : {}),
     } });
   });
 }

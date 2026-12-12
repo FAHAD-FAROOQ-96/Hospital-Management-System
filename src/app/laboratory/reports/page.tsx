@@ -2,6 +2,7 @@ import Link from 'next/link';
 import prisma from '@/lib/dbConnect';
 import { requireRole, assertPermission } from '@/lib/server-auth';
 import { P } from '@/lib/permissions';
+import { formatPkr } from '@/lib/money';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,7 +57,7 @@ export default async function LaboratoryReportsPage({
     tab?: string;
   }>;
 }) {
-  await requireRole('ADMIN', 'SUPER_ADMIN', 'LAB_TECHNICIAN');
+  const { user } = await requireRole('ADMIN', 'SUPER_ADMIN', 'LAB_TECHNICIAN');
   await assertPermission(P.reports.read);
 
   const params = await searchParams;
@@ -266,7 +267,16 @@ export default async function LaboratoryReportsPage({
   const apptTypeSummary = Array.from(apptTypeMap.entries()).map(([type, v]) => ({ type, ...v })).sort((a, b) => b.revenue - a.revenue);
 
   // ─── Combined Totals ───────────────────────────────────────────────────────
-  const grandTotal = totalApptCharges + totalLabReceived;
+  const posted = user.role === 'LAB_TECHNICIAN' ? null : await prisma.$transaction(async tx => {
+    const from = new Date(toISODate(startDate) + 'T00:00:00+05:00');
+    const last = new Date(toISODate(endDate) + 'T00:00:00+05:00');
+    const createdAt = { gte: from, lt: new Date(last.getTime() + 86_400_000) };
+    const [payment, refund] = await Promise.all([
+      tx.invoicePayment.aggregate({ where: { createdAt }, _sum: { amountMinor: true } }),
+      tx.invoiceRefund.aggregate({ where: { createdAt }, _sum: { amountMinor: true } }),
+    ]);
+    return (payment._sum.amountMinor ?? 0) - (refund._sum.amountMinor ?? 0);
+  });
   const formattedDateRange = `${fmtDate(startDate)} – ${fmtDate(endDate)}`;
 
   const tabHref = (t: string) => `/laboratory/reports?rangeType=${rangeType}&tab=${t}${rangeType === 'custom' ? `&startDate=${toISODate(startDate)}&endDate=${toISODate(endDate)}` : ''}`;
@@ -326,7 +336,7 @@ export default async function LaboratoryReportsPage({
         {/* ── Summary KPI Cards ── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px,1fr))', gap: 14, marginBottom: 28 }}>
           {[
-            { label: 'Estimated charges', value: formatPKR(grandTotal), sub: 'All sources combined', gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: '💰' },
+            ...(posted === null ? [] : [{ label: 'Net posted collections', value: formatPkr(posted), sub: 'Facility payments less refunds · Pakistan time', gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: '💰' }]),
             { label: 'Appointment Charges', value: formatPKR(totalApptCharges), sub: `${completedApptCount}/${totalApptCount} completed`, gradient: 'linear-gradient(135deg,#0ea5e9,#38bdf8)', icon: '🤝' },
             { label: 'Lab Tests Charges', value: formatPKR(totalLabReceived), sub: `${completedLabCount}/${totalLabCount} completed`, gradient: 'linear-gradient(135deg,#10b981,#34d399)', icon: '🧪' },
             { label: 'Lab Gross Charges', value: formatPKR(totalLabGross), sub: `Discount: ${formatPKR(totalLabDiscount)}`, gradient: 'linear-gradient(135deg,#f59e0b,#fbbf24)', icon: '🔬' },

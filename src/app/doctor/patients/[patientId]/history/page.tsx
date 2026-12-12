@@ -5,6 +5,7 @@ import { requireDoctor } from "@/lib/server-auth";
 import { getPatientHistory } from "@/modules/patient/patient.queries";
 import { clinicalAllergies } from "@/lib/outpatient-clinical";
 import prisma from "@/lib/dbConnect";
+import { recordRead } from '@/lib/record-audit';
 
 export default async function PatientHistoryPage(props: {
   params: Promise<{ patientId: string }>;
@@ -26,6 +27,7 @@ export default async function PatientHistoryPage(props: {
 
   if (!history) notFound();
   const { patientId } = history;
+  await recordRead(user, 'PATIENT_HISTORY', patientId);
   const allergies = await prisma.patientAllergy.findMany({
     where: { patientId, resolution: null }, select: clinicalAllergies, orderBy: { id: 'desc' },
   });

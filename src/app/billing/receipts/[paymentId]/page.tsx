@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { recordRead } from '@/lib/record-audit';
 import { requireRole } from '@/lib/server-auth';
 import { billingRoles, patientInvoiceScope } from '@/lib/billing';
 import { invoiceTotals } from '@/lib/billing-balances';
@@ -15,6 +16,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
     invoice: { include: { lines: { include: { credits: true } }, payments: { where: { id: { lte: id } }, include: { refunds: true } } } },
   } });
   if (!payment) notFound();
+  await recordRead(user, 'PAYMENT_RECEIPT', id);
   const { invoice } = payment;
   const totals = invoiceTotals({ ...invoice,
     lines: invoice.lines.map(line => ({ credits: line.credits.filter(credit => credit.createdAt < payment.createdAt) })),

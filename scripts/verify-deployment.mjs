@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { closeSync, openSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -24,8 +25,21 @@ await once(portFinder, 'listening');
 const port = portFinder.address().port;
 await new Promise(resolve => portFinder.close(resolve));
 const origin = 'http://127.0.0.1:' + port;
+const mail = [];
+const mailServer = createHttpServer(async (request, response) => {
+  try {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    mail.push(JSON.parse(Buffer.concat(chunks).toString()));
+    response.writeHead(201).end();
+  } catch {
+    response.writeHead(400).end();
+  }
+}).listen(0, '127.0.0.1');
+await once(mailServer, 'listening');
 const password = randomBytes(24).toString('base64url');
 const env = { ...process.env, DATABASE_URL: dbUrl, HMS_DEMO_MODE: '1', HMS_DEMO_PASSWORD: password,
+  HMS_EMAIL_TEST_URL: 'http://127.0.0.1:' + mailServer.address().port,
   HMS_FACILITY_CODE: 'MAIN', HMS_FACILITY_NAME: 'Synthetic Test Hospital', HMS_FACILITY_PEERS: '',
   BETTER_AUTH_URL: origin, BETTER_AUTH_SECRET: randomBytes(32).toString('hex'), PORT: String(port), HMS_LISTEN_HOST: '127.0.0.1',
 };
@@ -75,6 +89,12 @@ async function signIn(role) {
   return (await request('/api/auth/sign-in/email', 200, { body: { email: demoEmail(role), password } })).cookie;
 }
 
+async function mailedLink(index) {
+  for (let attempt = 0; attempt < 30 && !mail[index]; attempt++) await delay(100);
+  assert(mail[index], 'Expected synthetic account email');
+  return new URL(mail[index].text.split('\n').at(-1));
+}
+
 const day = value => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi', dateStyle: 'short' }).format(value);
 const cashier = '/api/billing/cashier';
 const billing = '/api/billing';
@@ -116,6 +136,12 @@ async function exercise(db) {
   const followUp = (await request('/api/appointments', 201, { cookie: reception,
     body: { ...booking, appointmentDate: tomorrow, appointmentTime: followUpSlot } })).data;
   assert.equal(followUp.patientId, visit.patientId);
+  const missed = '/api/appointments/' + followUp.id;
+  await request(missed, 409, { cookie: reception, method: 'PATCH', body: { action: 'no-show', reason: 'Not yet due' } });
+  await db.appointment.update({ where: { id: followUp.id }, data: { appointmentDate: new Date(day(new Date(Date.now() - 86_400_000)) + 'T00:00:00Z') } });
+  const noShow = await request(missed, 200, { cookie: reception, method: 'PATCH', body: { action: 'no-show', reason: 'Synthetic missed visit' } });
+  assert.equal(noShow.data.status, 'NO_SHOW');
+  assert.equal((await request(billing + '?appointmentId=' + followUp.id, 200, { cookie: reception })).data.available.length, 0);
   const checkInDate = day(new Date());
   if (bookingDate !== checkInDate) {
     // The test still books through HTTP when CI runs after the final local slot.
@@ -138,13 +164,20 @@ async function exercise(db) {
     medicines: [{ medicineId: medicine.id, dosage: 'Demo only', frequency: 'Demo only', duration: 'Demo only', quantity: 3 }],
     tests: [{ testId: test.id }],
   } })).data.data;
+  const addendum = '/api/prescriptions/' + rx.id + '/addenda';
+  const clarification = { reason: 'Synthetic clarification', content: 'Original prescription remains on file.', requestKey: randomUUID() };
+  await request(addendum, 404, { cookie: covering, body: clarification });
+  await request(addendum, 201, { cookie: doctor, body: clarification });
+  assert.equal((await request(addendum, 200, { cookie: admin })).data.addenda.length, 1);
   await request(appointment, 200, { cookie: doctor, method: 'PATCH', body: { action: 'complete' } });
   const order = await db.labTestRequest.findFirstOrThrow({ where: { prescriptionId: rx.id } });
   const labOrder = '/api/lab/orders/' + order.id;
   const collected = (await request(labOrder, 200, { cookie: lab, method: 'PATCH', body: { action: 'collect' } })).data;
   assert(collected.specimen.identifier);
+  await db.laboratoryTest.update({ where: { id: order.laboratoryTestId }, data: { name: 'New template name' } });
   await request(labOrder, 200, { cookie: lab, method: 'PATCH', body: { action: 'start' } });
-  await request(labOrder, 200, { cookie: lab, method: 'PATCH', body: { action: 'release', values: [], resultNotes: 'Initial synthetic finding' } });
+  const release = await request(labOrder, 200, { cookie: lab, method: 'PATCH', body: { action: 'release', values: [], resultNotes: 'Initial synthetic finding' } });
+  assert.equal(JSON.parse(release.data.releasedReport).name, 'Demo Lab Panel');
   await request(labOrder + '/safety', 201, { cookie: lab, body: { action: 'correct', version: 1, reason: 'Synthetic correction',
     rows: [], textResult: '', notes: 'Corrected synthetic finding', requestKey: randomUUID() } });
   const pharmacyVisit = (await request('/api/pharmacy?appointmentId=' + visit.id, 200, { cookie: pharmacy })).data;
@@ -179,6 +212,25 @@ async function exercise(db) {
   await request('/billing/receipts/' + payment.id, 200, { cookie: admin });
   await request('/billing/refunds/' + refund.id, 200, { cookie: admin });
   await request('/billing/receipts/' + payment.id, 404, { cookie: patientAccount });
+  const supply = await db.testRequest.create({ data: { testName: test.testName, doctorId: practitioner.id, patientId: patient.id, appointmentId: visit.id } });
+  const decision = { kind: 'test', id: supply.id, status: 'APPROVED', note: 'Synthetic availability review' };
+  await request('/api/operations/requests', 403, { cookie: reception, body: decision });
+  await request('/api/operations/requests', 200, { cookie: admin, body: decision });
+  await request('/api/operations/requests', 200, { cookie: admin, body: { ...decision, status: 'COMPLETED' } });
+  assert.equal(await db.supplyRequestEvent.count({ where: { testRequestId: supply.id } }), 2);
+
+  const inviteEmail = 'synthetic-recovery@hms.example.test';
+  await request('/api/admin/invite', 200, { cookie: admin, body: { name: 'Synthetic invitee', email: inviteEmail, role: 'NURSE' } });
+  const invitation = await mailedLink(0);
+  await request('/api/invite/accept', 200, { body: { token: invitation.pathname.split('/').at(-1), password } });
+  await request('/api/auth/request-password-reset', 200, { body: { email: inviteEmail, redirectTo: origin + '/reset-password' } });
+  const resetLink = await mailedLink(1);
+  const reset = await fetch(resetLink, { redirect: 'manual' });
+  const target = new URL(reset.headers.get('location'), origin);
+  assert.equal(target.pathname, '/reset-password');
+  assert(target.searchParams.get('token'));
+  await request('/api/auth/reset-password', 200, { body: { token: target.searchParams.get('token'), newPassword: 'Synthetic-reset-' + password } });
+  await request('/api/auth/sign-in/email', 200, { body: { email: inviteEmail, password: 'Synthetic-reset-' + password } });
 
   return { visitId: visit.id, paymentId: payment.id, refundId: refund.id, shiftId: shift.shiftId,
     labId: order.id, medicineId: medicine.id, invoice: (await request(billing + '?appointmentId=' + visit.id, 200, { cookie: admin })).data };
@@ -202,6 +254,8 @@ try {
   assert.deepEqual(restoredBilling, evidence.invoice);
   const restoredChart = (await request('/api/appointments/' + evidence.visitId + '/clinical', 200, { cookie: doctor })).data;
   assert(restoredChart.note.signedAt && restoredChart.vitals.some(row => row.pulse === 72));
+  await request('/operations/access-history', 200, { cookie: admin });
+  await request('/operations/access-history', 307, { cookie: doctor });
   await request('/billing/receipts/' + evidence.paymentId, 200, { cookie: admin });
   await request('/billing/refunds/' + evidence.refundId, 200, { cookie: admin });
   const db = new PrismaClient({ datasourceUrl: env.DATABASE_URL });
@@ -209,6 +263,9 @@ try {
     assert(await db.cashierShift.findFirst({ where: { id: evidence.shiftId, closedAt: { not: null } } }));
     assert(await db.labReportRevision.findFirst({ where: { requestId: evidence.labId, version: 2 } }));
     assert.equal((await db.medicine.findUniqueOrThrow({ where: { id: evidence.medicineId } })).stock, 99);
+    assert(await db.recordAccessEvent.findFirst({ where: { actorId: demoId('doctor'), recordType: 'CLINICAL_CHART', recordId: String(evidence.visitId) } }));
+    await db.user.update({ where: { id: demoId('doctor') }, data: { status: 'SUSPENDED' } });
+    await request('/api/appointments/' + evidence.visitId + '/clinical', 401, { cookie: doctor });
   } finally {
     await db.$disconnect();
   }
@@ -219,5 +276,6 @@ try {
   process.exitCode = 1;
 } finally {
   await stopApp();
+  mailServer.close();
   console.log('Synthetic verification files: ' + scratch);
 }

@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     // Wrap everything in a Prisma transaction
     const result = await prisma.$transaction(async (tx) => {
       const appointmentRecord = await tx.appointment.findUnique({
-        where: { id: apptId, AND: [assignedAppointments(user.id)] },
+        where: { id: apptId, status: { notIn: ['CANCELLED', 'NO_SHOW'] }, AND: [assignedAppointments(user.id)] },
         select: { patientId: true, doctorId: true },
       });
       if (!appointmentRecord?.doctorId) throw new AppointmentUnavailable();
@@ -170,7 +170,8 @@ export async function POST(request: Request) {
 
           if (!existingLabTestRequest && patId !== null) {
             const labTestTemplate = testData.laboratoryTestId ? await tx.laboratoryTest.findUnique({
-              where: { id: testData.laboratoryTestId }
+              where: { id: testData.laboratoryTestId },
+              include: { parameters: { where: { retired: false }, orderBy: { displayOrder: 'asc' } }, discountRules: { orderBy: { percent: 'asc' } } },
             }) : null;
             await tx.labTestRequest.create({
               data: {
@@ -182,6 +183,7 @@ export async function POST(request: Request) {
                 notes: testItem.instructions ?? null,
                 status: 'PENDING',
                 laboratoryTestId: labTestTemplate?.id,
+                templateSnapshot: labTestTemplate ? JSON.stringify(labTestTemplate) : null,
                 basePriceAtRequest: labTestTemplate?.basePrice ?? testData.price ?? null,
               },
             });

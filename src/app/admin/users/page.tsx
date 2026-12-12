@@ -117,7 +117,8 @@ export default function AdminUsersPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to invite user");
       
-      alert(`Invitation sent successfully to ${newUserEmail}!`);
+      if (data.demoLink) window.prompt('Copy this synthetic demo invitation link', data.demoLink);
+      else alert(`Invitation sent successfully to ${newUserEmail}!`);
       setIsCreateModalOpen(false);
       setNewUserName("");
       setNewUserEmail("");

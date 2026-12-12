@@ -87,7 +87,8 @@ export function Reports() {
     ['Issued invoices', `${data.invoices._count} · ${formatPkr(data.invoices._sum.totalMinor ?? 0)}`], ['Net posted collections', formatPkr(collected - refunded)],
     ['Posted refunds', formatPkr(refunded)], ['Issued invoice credits', formatPkr(data.creditMinor)], ['Received procurement value', formatPkr(data.procurementMinor)],
   ] : [];
-  return <><Feedback error={error} /><DateFilter {...range} onFilter={(from, to) => setRange({ from, to })} />
+  return <><div className="flex flex-wrap gap-4 text-blue-700"><a href="/operations/requests">Supply requests</a><a href="/operations/access-history">Record access history</a><a href="/operations/lab-catalog">Lab catalog linking</a></div>
+    <Feedback error={error} /><DateFilter {...range} onFilter={(from, to) => setRange({ from, to })} />
     {data && <><div className="grid gap-3 sm:grid-cols-3">{cards.map(([title, value]) => <div key={title} className={panel}><h2>{title}</h2><p className="text-xl font-semibold">{value}</p></div>)}</div>
       <div className="grid gap-3 sm:grid-cols-3">
         <section className={panel}><h2 className="font-semibold">Appointments by status</h2>{data.appointments.map(row => <p key={row.status}>{label(row.status)} · {row._count}</p>)}</section>

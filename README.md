@@ -62,6 +62,8 @@ The regression tests use in-memory SQLite databases and synthetic records. The r
 
 GitHub CI also starts the production build, exercises a synthetic outpatient visit through cashier closeout, and verifies a database backup and restored restart. See the [deployment guide](docs/deployment.md) for the persistent Linux deployment and resettable Render demo.
 
+See [demo release workflows](docs/demo-workflows.md) for appointment no-shows, signed prescription addenda, supply requests, account recovery tests, and record access history.
+
 ## Repository layout
 
 | Path | Purpose |

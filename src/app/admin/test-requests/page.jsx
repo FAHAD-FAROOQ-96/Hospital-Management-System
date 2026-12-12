@@ -1,3 +1,4 @@
+import SupplyRequestDecision from '@/components/SupplyRequestDecision';
 import { PrismaClient } from '@prisma/client';
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/server-auth';
@@ -87,6 +88,7 @@ export default async function AdminTestRequestsPage({ searchParams }) {
                     {request.status === 'PENDING' && <span className="px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>}
                     {request.status === 'APPROVED' && <span className="px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Approved</span>}
                     {request.status === 'REJECTED' && <span className="px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Rejected</span>}
+                    <SupplyRequestDecision id={request.id} kind="test" status={request.status} />
                     {request.status === 'COMPLETED' && <span className="px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Completed</span>}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

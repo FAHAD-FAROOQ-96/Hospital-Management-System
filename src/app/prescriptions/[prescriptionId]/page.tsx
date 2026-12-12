@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { HOSPITAL_CONFIG } from '@/lib/hospitalConfig';
+import PrescriptionAddenda from '@/components/PrescriptionAddenda';
 import type { FullPrescription } from '@/modules/prescription/prescription.types';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -288,6 +289,7 @@ export default function PrescriptionPreviewPage() {
         id="prescription-document"
         className="bg-white max-w-4xl mx-auto shadow-xl rounded-xl overflow-hidden print:shadow-none print:rounded-none print:max-w-none"
       >
+        <PrescriptionAddenda id={prescription.id} />
         {/* ── HOSPITAL HEADER ─────────────────────────────────────────────── */}
         <div className="bg-gradient-to-r from-teal-700 to-teal-600 text-white px-8 py-6 print-section">
           <div className="flex items-center gap-6">

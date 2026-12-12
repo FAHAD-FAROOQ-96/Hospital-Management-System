@@ -368,6 +368,7 @@ model Prescription {
   medicines       PrescriptionMedicine[]
   tests           PrescriptionTest[]
   labTestRequests LabTestRequest[]
+  addenda         PrescriptionAddendum[]
 
   @@index([appointmentId])
   @@index([doctorId])
@@ -399,6 +400,36 @@ model Medicine {
   @@index([status])
   @@index([deletedAt])
   @@index([medicineName])
+}
+
+model PrescriptionAddendum {
+  id             Int @id @default(autoincrement())
+  prescriptionId Int
+  reason         String
+  content        String
+  signedBy       String
+  signerName     String
+  signedAt       DateTime @default(now())
+  requestKey     String @unique
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Restrict)
+
+  @@index([prescriptionId, id])
+}
+
+model SupplyRequestEvent {
+  id                Int @id @default(autoincrement())
+  medicineRequestId Int?
+  testRequestId     Int?
+  status            RequestStatus
+  actorId           String
+  actorName         String
+  note              String
+  createdAt         DateTime @default(now())
+  medicineRequest   MedicineRequest? @relation(fields: [medicineRequestId], references: [id], onDelete: Restrict)
+  testRequest       TestRequest? @relation(fields: [testRequestId], references: [id], onDelete: Restrict)
+
+  @@index([medicineRequestId, id])
+  @@index([testRequestId, id])
 }
 
 model PrescriptionMedicine {
@@ -462,6 +493,7 @@ model MedicineRequest {
   appointmentId     Int
   status            RequestStatus @default(PENDING)
   createdAt         DateTime      @default(now())
+  events            SupplyRequestEvent[]
 
   doctor      Doctor      @relation(fields: [requestedByDoctor], references: [id], onDelete: Restrict)
   patient     Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
@@ -480,6 +512,7 @@ model TestRequest {
   appointmentId Int
   status        RequestStatus @default(PENDING)
   createdAt     DateTime      @default(now())
+  events        SupplyRequestEvent[]
 
   patient     Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
   doctor      Doctor      @relation(fields: [doctorId], references: [id], onDelete: Restrict)
@@ -519,6 +552,7 @@ model LabTestRequest {
   result       LabTestResult?
 
   laboratoryTestId String?
+  templateSnapshot String?
   laboratoryTest   LaboratoryTest?   @relation(fields: [laboratoryTestId], references: [id])
   results          TestResultValue[]
 
@@ -622,6 +656,17 @@ model User {
   transfusionNursing   BloodRequest[]
 
   @@map("user")
+}
+
+model RecordAccessEvent {
+  id         Int @id @default(autoincrement())
+  actorId    String
+  actorRole  String
+  recordType String
+  recordId   String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt, id])
 }
 
 model Employee {
@@ -957,6 +1002,7 @@ model TestParameter {
   options          String?
   required         Boolean  @default(true)
   displayOrder     Int      @default(0)
+  retired          Boolean  @default(false)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

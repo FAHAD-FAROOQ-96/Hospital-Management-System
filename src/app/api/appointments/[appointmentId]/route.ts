@@ -13,6 +13,7 @@ import { appointmentSmsChanged } from '@/lib/appointment-reminders';
 const actions = z.discriminatedUnion('action', [
   scheduleSchema.extend({ action: z.literal('reschedule') }),
   z.object({ action: z.literal('cancel'), reason: z.string().trim().min(1).max(500) }),
+  z.object({ action: z.literal('no-show'), reason: z.string().trim().min(1).max(500) }),
   z.object({ action: z.literal('check-in') }),
   z.object({ action: z.literal('complete') }),
 ]);
@@ -40,8 +41,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ap
       if (action.action === 'check-in' && visit.appointmentDate && visit.appointmentDate.toISOString().slice(0, 10) !== hospitalDate()) {
         throw new SchedulingError('Check-in is available on the appointment date.');
       }
-      if (action.action === 'cancel' && await tx.theatreCase.count({ where: { appointmentId: id, status: { in: openTheatreStatuses } } })) {
-        throw new SchedulingError('Resolve the linked theatre case before cancelling this appointment.');
+      if (action.action === 'no-show') {
+        const date = visit.appointmentDate?.toISOString().slice(0, 10);
+        const start = date && visit.appointmentTime ? Date.parse(date + 'T' + visit.appointmentTime + ':00+05:00') : NaN;
+        if (Number.isFinite(start) ? Date.now() < start + 30 * 60_000 : !date || date >= hospitalDate()) {
+          throw new SchedulingError('A no-show can be recorded after the appointment slot ends.');
+        }
+        if (await tx.bloodRequest.count({ where: { appointmentId: id, status: { in: openBloodStatuses } } })) {
+          throw new SchedulingError('Resolve the linked transfusion request before marking this appointment as missed.');
+        }
+      }
+      if ((action.action === 'cancel' || action.action === 'no-show') && await tx.theatreCase.count({ where: { appointmentId: id, status: { in: openTheatreStatuses } } })) {
+        throw new SchedulingError('Resolve the linked theatre case before closing this appointment.');
       }
       if (action.action === 'complete' && await tx.bloodRequest.findFirst({ where: { appointmentId: id, status: { in: openBloodStatuses } }, select: { id: true } })) {
         throw new SchedulingError('Resolve the open transfusion request before completing this appointment.');
@@ -62,6 +73,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ap
         }
         case 'check-in': data = { status: 'CHECKED_IN' }; break;
         case 'cancel': data = { status: 'CANCELLED' }; details = action.reason; break;
+        case 'no-show': data = { status: 'NO_SHOW' }; details = action.reason; break;
         case 'complete': data = { status: 'COMPLETED' }; break;
       }
       const updated = await tx.appointment.update({ where: { id }, data });

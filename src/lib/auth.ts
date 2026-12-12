@@ -4,6 +4,8 @@ import { admin } from "better-auth/plugins";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { after } from 'next/server';
+import { accountMailer, sendAccountMail } from '@/lib/account-mail';
 import { includesAdministrativeRole } from '@/lib/account-roles';
 import { localFacility } from '@/lib/facility-config';
 
@@ -37,6 +39,18 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     disableSignUp: process.env.HMS_DEMO_MODE === '1',
+    revokeSessionsOnPasswordReset: true,
+    ...(accountMailer() ? {
+      sendResetPassword: async ({ user, url }) => {
+        after(async () => {
+          try {
+            await sendAccountMail(user.email, 'Reset your HMS password', 'Reset your HMS password using this link:\n' + url);
+          } catch {
+            console.error('HMS account recovery email delivery failed.');
+          }
+        });
+      },
+    } : {}),
     password: {
       hash: async (password) => {
         return await bcrypt.hash(password, 10);

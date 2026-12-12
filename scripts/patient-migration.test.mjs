@@ -539,3 +539,35 @@ test('appointment SMS migration keeps prior appointments opted out and protects 
   assert.throws(() => db.exec("DELETE FROM AppointmentSmsEvent"), /events are retained/);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
+
+
+test('demo completion migration preserves legacy lab orders and protects signed history', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  applyThrough(db, '20261212000900_appointment_sms_reminders');
+  const visit = addVisit(db, '00000009901', null);
+  db.exec(`
+    INSERT INTO Patient (id) VALUES (100);
+    INSERT INTO Doctor (id) VALUES (100);
+    INSERT INTO Prescription (id, appointmentId, doctorId, patientId, diagnosis, updatedAt)
+      VALUES (100, ${visit}, 100, 100, 'Original diagnosis', CURRENT_TIMESTAMP);
+    INSERT INTO laboratory_tests (id, name, code, updatedAt) VALUES ('demo','Original template','SYNTH',CURRENT_TIMESTAMP);
+    INSERT INTO test_parameters (id, laboratoryTestId, name, updatedAt) VALUES ('demo-p','demo','Original parameter',CURRENT_TIMESTAMP);
+    INSERT INTO LabTestRequest (id, prescriptionId, patientId, doctorId, testName, priority, laboratoryTestId, updatedAt)
+      VALUES (100,100,100,100,'Original template','ROUTINE','demo',CURRENT_TIMESTAMP);
+  `);
+  const before = db.prepare('SELECT * FROM Prescription WHERE id = 100').get();
+  const release = '20261212001000_signed_addenda_and_supply_requests';
+  applyThrough(db, release, release);
+  const snapshot = JSON.parse(db.prepare('SELECT templateSnapshot FROM LabTestRequest WHERE id = 100').get().templateSnapshot);
+  assert.equal(snapshot.parameters[0].name, 'Original parameter');
+  db.exec(`
+    UPDATE test_parameters SET retired = true, name = 'New name' WHERE id = 'demo-p';
+    INSERT INTO PrescriptionAddendum (prescriptionId, reason, content, signedBy, signerName, requestKey)
+      VALUES (100, 'Demo', 'Clarification', 'doc', 'Demo doctor', 'demo-addendum');
+  `);
+  assert.deepEqual(db.prepare('SELECT * FROM Prescription WHERE id = 100').get(), before);
+  assert.throws(() => db.exec('UPDATE LabTestRequest SET templateSnapshot = NULL'), /immutable/);
+  assert.throws(() => db.exec('DELETE FROM PrescriptionAddendum'), /retained/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
