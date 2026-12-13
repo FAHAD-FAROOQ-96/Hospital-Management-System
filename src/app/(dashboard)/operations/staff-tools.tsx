@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { useState, type FormEvent } from 'react';
 import { hospitalDate } from '@/modules/appointment/calendar';
 import { formatPkr } from '@/lib/money';
@@ -87,7 +89,7 @@ export function Reports() {
     ['Issued invoices', `${data.invoices._count} · ${formatPkr(data.invoices._sum.totalMinor ?? 0)}`], ['Net posted collections', formatPkr(collected - refunded)],
     ['Posted refunds', formatPkr(refunded)], ['Issued invoice credits', formatPkr(data.creditMinor)], ['Received procurement value', formatPkr(data.procurementMinor)],
   ] : [];
-  return <><div className="flex flex-wrap gap-4 text-blue-700"><a href="/operations/requests">Supply requests</a><a href="/operations/access-history">Record access history</a><a href="/operations/lab-catalog">Lab catalog linking</a></div>
+  return <><div className="flex flex-wrap gap-4 text-blue-700"><Link href="/operations/requests">Supply requests</Link><Link href="/operations/access-history">Record access history</Link><Link href="/operations/lab-catalog">Lab catalog linking</Link></div>
     <Feedback error={error} /><DateFilter {...range} onFilter={(from, to) => setRange({ from, to })} />
     {data && <><div className="grid gap-3 sm:grid-cols-3">{cards.map(([title, value]) => <div key={title} className={panel}><h2>{title}</h2><p className="text-xl font-semibold">{value}</p></div>)}</div>
       <div className="grid gap-3 sm:grid-cols-3">

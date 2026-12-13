@@ -1,3 +1,5 @@
+import { ZodError } from 'zod';
+import { errorMessage } from '@/lib/error-message';
 import { NextResponse } from 'next/server';
 import {
   getTestById,
@@ -20,9 +22,9 @@ export async function GET(_req: Request, { params }: Params) {
       return NextResponse.json({ error: 'Test not found' }, { status: 404 });
     }
     return NextResponse.json({ data: test }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[GET /api/admin/inventory/tests/[id]] Error:', error);
-    return NextResponse.json({ error: error.message ?? 'Failed to fetch test' }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, 'Failed to fetch test') }, { status: 500 });
   }
 }
 
@@ -35,12 +37,12 @@ export async function PUT(request: Request, { params }: Params) {
     const validated = updateTestSchema.parse(body);
     const test = await updateTest(parseInt(id, 10), validated);
     return NextResponse.json({ data: test, message: 'Test updated successfully' }, { status: 200 });
-  } catch (error: any) {
-    if (error.name === 'ZodError') {
-      return NextResponse.json({ error: 'Validation Error', details: error.errors }, { status: 400 });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json({ error: 'Validation Error', details: error.issues }, { status: 400 });
     }
     console.error('[PUT /api/admin/inventory/tests/[id]] Error:', error);
-    return NextResponse.json({ error: error.message ?? 'Failed to update test' }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, 'Failed to update test') }, { status: 500 });
   }
 }
 
@@ -51,8 +53,8 @@ export async function DELETE(_req: Request, { params }: Params) {
     const { id } = await params;
     await deleteTest(parseInt(id, 10));
     return NextResponse.json({ message: 'Test deleted successfully' }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[DELETE /api/admin/inventory/tests/[id]] Error:', error);
-    return NextResponse.json({ error: error.message ?? 'Failed to delete test' }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, 'Failed to delete test') }, { status: 500 });
   }
 }

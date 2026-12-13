@@ -1,27 +1,16 @@
 import { PrismaClient } from '@prisma/client';
 
-/**
- * Define the PrismaClient type for the Node.js global object.
- * This ensures we have a globally typed instance during development.
- */
-const globalForPrisma = global as unknown as { prisma: PrismaClient | undefined };
+const globalForPrisma = global as typeof global & { prisma?: PrismaClient };
+const database = process.env.DATABASE_URL;
+const demo = process.env.HMS_DEMO_MODE === '1';
 
-/**
- * Initialize Prisma Client with event/error logging.
- * The singleton pattern ensures only one connection is made,
- * preventing connection exhaustion during Next.js hot-reloads.
- */
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    // Add Prisma event/error logging
-    log: ['query', 'info', 'warn', 'error'],
-  });
-
-// If we are in development, persist the Prisma client to the global object
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
-}
+// The demo runs on a single SQLite file. A shared connection queues transactions
+// instead of letting multiple connections compete to promote reads to writes.
+export const prisma = globalForPrisma.prisma ?? new PrismaClient({
+  ...(demo && database ? { datasourceUrl: database + (database.includes('?') ? '&' : '?') + 'connection_limit=1' } : {}),
+  log: demo ? ['warn', 'error'] : ['query', 'info', 'warn', 'error'],
+});
+globalForPrisma.prisma = prisma;
 
 /**
  * Function to explicitly test and establish the database connection.

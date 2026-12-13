@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { admin } from "better-auth/plugins";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import { PrismaClient } from "@prisma/client";
+import prisma from '@/lib/dbConnect';
 import bcrypt from "bcryptjs";
 import { after } from 'next/server';
 import { accountMailer, sendAccountMail } from '@/lib/account-mail';
@@ -22,7 +22,6 @@ import {
   patientRole,
 } from "@/lib/auth-ac";
 
-const prisma = new PrismaClient();
 const facility = localFacility();
 
 const adminAccountChanges = new Set([

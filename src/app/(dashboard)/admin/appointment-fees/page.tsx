@@ -1,5 +1,6 @@
 'use client';
 
+import { errorMessage } from '@/lib/error-message';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 
@@ -19,32 +20,24 @@ export default function AppointmentFeesPage() {
   const [editValues, setEditValues] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    fetchFees();
-  }, []);
-
-  const fetchFees = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/admin/appointment-fees');
-      if (!res.ok) {
-        throw new Error('Failed to load appointment fees');
-      }
-      const data: FeeSetting[] = await res.json();
-      setFees(data);
-      
-      // Initialize edit values
-      const initialValues: Record<string, number> = {};
-      data.forEach(item => {
-        initialValues[item.appointmentType] = item.fee;
+    const controller = new AbortController();
+    fetch('/api/admin/appointment-fees', { signal: controller.signal })
+      .then(async res => {
+        if (!res.ok) throw new Error('Failed to load appointment fees');
+        const data: FeeSetting[] = await res.json();
+        if (controller.signal.aborted) return;
+        setFees(data);
+        setEditValues(Object.fromEntries(data.map(item => [item.appointmentType, item.fee])));
+      })
+      .catch(err => {
+        if (!controller.signal.aborted) setError(errorMessage(err, 'An error occurred while fetching fees'));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
       });
-      setEditValues(initialValues);
-    } catch (err: any) {
-      setError(err.message || 'An error occurred while fetching fees');
-    } finally {
-      setLoading(false);
-    }
-  };
+
+    return () => controller.abort();
+  }, []);
 
   const handleFeeChange = (type: string, value: string) => {
     const numericVal = parseFloat(value);
@@ -81,8 +74,8 @@ export default function AppointmentFeesPage() {
       
       // Update local state
       setFees(prev => prev.map(item => item.appointmentType === type ? { ...item, fee: feeToSave } : item));
-    } catch (err: any) {
-      setError(err.message || 'An error occurred while saving');
+    } catch (err) {
+      setError(errorMessage(err, 'An error occurred while saving'));
     } finally {
       setSaving(null);
     }

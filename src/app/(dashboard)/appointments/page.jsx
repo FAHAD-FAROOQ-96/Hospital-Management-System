@@ -78,7 +78,8 @@ export default function AppointmentsPage() {
   useEffect(() => {
     fetch("/api/doctor").then(r => r.ok && r.json()).then(d => d && setDoctors(d)).catch(console.error);
     fetch("/api/appointments/fees").then(r => r.ok && r.json()).then(f => f && setFees(f)).catch(console.error);
-    fetchAppointments();
+    const pending = setTimeout(fetchAppointments, 0);
+    return () => clearTimeout(pending);
   }, [fetchAppointments]);
 
   const handleChange = (e) => setFormData(p => ({ ...p, [e.target.name]: e.target.value }));

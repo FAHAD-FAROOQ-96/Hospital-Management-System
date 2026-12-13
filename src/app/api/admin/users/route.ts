@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/error-message';
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
@@ -55,9 +56,9 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, user: result.user });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error.message ?? "Failed to create user" },
+      { error: errorMessage(error, "Failed to create user") },
       { status: 500 }
     );
   }

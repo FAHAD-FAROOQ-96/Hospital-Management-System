@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 export default function LaboratoryTestsError({
   error,
   reset,
@@ -18,12 +20,12 @@ export default function LaboratoryTestsError({
         >
           Try Again
         </button>
-        <a
+        <Link
           href="/laboratory/tests"
           className="inline-flex rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
         >
           Refresh Page
-        </a>
+        </Link>
       </div>
     </div>
   );

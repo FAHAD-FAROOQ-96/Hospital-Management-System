@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 import { assertPermissionApi } from '@/lib/server-auth';
 import { P } from '@/lib/permissions';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from '@/lib/dbConnect';
 
 export async function GET(request: Request) {
   const denied = await assertPermissionApi(P.pharmacy.read);

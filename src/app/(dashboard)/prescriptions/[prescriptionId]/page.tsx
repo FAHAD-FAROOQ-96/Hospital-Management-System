@@ -1,6 +1,8 @@
 'use client';
 
+import { errorMessage } from '@/lib/error-message';
 import { useState, useEffect, useCallback } from 'react';
+import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { HOSPITAL_CONFIG } from '@/lib/hospitalConfig';
 import PrescriptionAddenda from '@/components/PrescriptionAddenda';
@@ -185,15 +187,17 @@ export default function PrescriptionPreviewPage() {
         throw new Error(json.error || 'Failed to load prescription.');
       }
       setPrescription(json.data);
-    } catch (err: any) {
-      setError(err.message || 'An unexpected error occurred.');
+    } catch (err) {
+      setError(errorMessage(err, 'An unexpected error occurred.'));
     } finally {
       setLoading(false);
     }
   }, [prescriptionId]);
 
   useEffect(() => {
-    if (prescriptionId) fetchPrescription();
+    if (!prescriptionId) return;
+    const pending = setTimeout(fetchPrescription, 0);
+    return () => clearTimeout(pending);
   }, [prescriptionId, fetchPrescription]);
 
   const handlePrint = () => {
@@ -285,7 +289,7 @@ export default function PrescriptionPreviewPage() {
             {/* Logo Placeholder */}
             <div className="w-16 h-16 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center shrink-0">
               {HOSPITAL_CONFIG.logoUrl ? (
-                <img
+                <Image unoptimized width={56} height={56}
                   src={HOSPITAL_CONFIG.logoUrl}
                   alt="Hospital Logo"
                   className="w-14 h-14 object-contain rounded-full"
@@ -372,7 +376,7 @@ export default function PrescriptionPreviewPage() {
               {/* Signature Placeholder */}
               <div className="mt-5 pt-4 border-t border-dashed border-gray-300">
                 <div className="h-14 border-b border-gray-400 w-3/4" />
-                <p className="text-[10px] text-gray-400 mt-1">Doctor's Signature</p>
+                <p className="text-[10px] text-gray-400 mt-1">Doctor&apos;s Signature</p>
               </div>
             </div>
 
@@ -595,7 +599,7 @@ export default function PrescriptionPreviewPage() {
                 This is a computer-generated prescription.
               </p>
               <p className="text-[10px] text-gray-400">
-                Valid only with doctor's signature & hospital stamp.
+                Valid only with doctor&apos;s signature & hospital stamp.
               </p>
             </div>
           </div>

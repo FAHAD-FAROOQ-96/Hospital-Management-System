@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/error-message';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/dbConnect';
 import { LAB_TEST_DEFINITIONS } from '@/lib/labTestDefinitions';
@@ -68,8 +69,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ requ
     };
 
     return NextResponse.json({ data, version, specimenId: labRequest.specimen?.identifier ?? null });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to load lab test request.' }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json({ error: errorMessage(err, 'Failed to load lab test request.') }, { status: 500 });
   }
 }
 

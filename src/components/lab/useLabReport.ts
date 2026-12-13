@@ -1,5 +1,6 @@
 'use client';
 
+import { errorMessage } from '@/lib/error-message';
 import { useCallback, useEffect, useState } from 'react';
 import type {
   LabReportStatus,
@@ -30,15 +31,17 @@ export function useLabReport({ testDefinition, labTestRequestId }: UseLabReportA
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to load the lab test request.');
       setReport(json.data as LabTestReportData);
-    } catch (err: any) {
-      setError(err.message || 'An unexpected error occurred.');
+    } catch (err) {
+      setError(errorMessage(err, 'An unexpected error occurred.'));
     } finally {
       setLoading(false);
     }
   }, [labTestRequestId, testDefinition.key]);
 
   useEffect(() => {
-    if (labTestRequestId) fetchReport();
+    if (!labTestRequestId) return;
+    const pending = setTimeout(fetchReport, 0);
+    return () => clearTimeout(pending);
   }, [labTestRequestId, fetchReport]);
 
   const setResultValue = useCallback((parameterKey: string, value: string) => {
@@ -69,57 +72,54 @@ export function useLabReport({ testDefinition, labTestRequestId }: UseLabReportA
     ? testDefinition.parameters.map((p) => p.key).filter((key) => (report.results[key] ?? '').trim() === '')
     : [];
 
-  const save = useCallback(
-    async (status: LabReportStatus) => {
-      if (!report) return { ok: false };
+  async function save(status: LabReportStatus) {
+    if (!report) return { ok: false };
 
-      if (invalidKeys.size > 0) {
-        setSaveError('Fix the highlighted result values before saving.');
-        return { ok: false };
-      }
+    if (invalidKeys.size > 0) {
+      setSaveError('Fix the highlighted result values before saving.');
+      return { ok: false };
+    }
 
-      if (status === 'COMPLETED' && missingRequiredKeys.length > 0) {
-        setShowRequiredErrors(true);
-        setSaveError('Enter all required results before marking the test as completed.');
-        return { ok: false };
-      }
+    if (status === 'COMPLETED' && missingRequiredKeys.length > 0) {
+      setShowRequiredErrors(true);
+      setSaveError('Enter all required results before marking the test as completed.');
+      return { ok: false };
+    }
 
-      if (status === 'COMPLETED' && !report.performedBy.trim()) {
-        setSaveError('Lab Technician is required to mark the test as completed.');
-        return { ok: false };
-      }
+    if (status === 'COMPLETED' && !report.performedBy.trim()) {
+      setSaveError('Lab Technician is required to mark the test as completed.');
+      return { ok: false };
+    }
 
-      setSaving(true);
-      setSaveError(null);
-      try {
-        const payload: SaveLabReportPayload = {
-          status,
-          sampleType: report.sampleType,
-          performedBy: report.performedBy,
-          comment: report.comment,
-          results: testDefinition.parameters.map((p) => ({
-            parameterKey: p.key,
-            value: report.results[p.key] ?? '',
-          })),
-        };
-        const res = await fetch(`/api/lab-tests/${labTestRequestId}?test=${testDefinition.key}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Failed to save the report.');
-        setReport(json.data as LabTestReportData);
-        return { ok: true };
-      } catch (err: any) {
-        setSaveError(err.message || 'An unexpected error occurred while saving.');
-        return { ok: false };
-      } finally {
-        setSaving(false);
-      }
-    },
-    [report, invalidKeys, missingRequiredKeys, labTestRequestId, testDefinition],
-  );
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const payload: SaveLabReportPayload = {
+        status,
+        sampleType: report.sampleType,
+        performedBy: report.performedBy,
+        comment: report.comment,
+        results: testDefinition.parameters.map((p) => ({
+          parameterKey: p.key,
+          value: report.results[p.key] ?? '',
+        })),
+      };
+      const res = await fetch(`/api/lab-tests/${labTestRequestId}?test=${testDefinition.key}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to save the report.');
+      setReport(json.data as LabTestReportData);
+      return { ok: true };
+    } catch (err) {
+      setSaveError(errorMessage(err, 'An unexpected error occurred while saving.'));
+      return { ok: false };
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return {
     report,

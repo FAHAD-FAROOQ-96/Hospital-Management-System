@@ -21,7 +21,7 @@ export async function syncLaboratoryTestsToTests() {
             where: { id: existingTest.id },
             data: {
               price: lt.basePrice,
-              status: status as any,
+              status,
               category: lt.category || 'Laboratory',
             },
           });
@@ -32,7 +32,7 @@ export async function syncLaboratoryTestsToTests() {
             testName: lt.name,
             category: lt.category || 'Laboratory',
             price: lt.basePrice,
-            status: status as any,
+            status,
           },
         });
       }

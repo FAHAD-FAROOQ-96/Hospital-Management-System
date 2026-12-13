@@ -1,3 +1,5 @@
+import { ZodError } from 'zod';
+import { errorMessage } from '@/lib/error-message';
 import { NextResponse } from "next/server";
 import { MedicineStatus } from "@prisma/client";
 import { setMedicineStatus } from "../../../../../../../modules/inventory/medicine/medicine.service";
@@ -20,11 +22,11 @@ export async function PATCH(request: Request, { params }: Params) {
       { data: medicine, message: `Medicine status set to ${validated.status}.` },
       { status: 200 }
     );
-  } catch (error: any) {
-    if (error.name === "ZodError") {
-      return NextResponse.json({ error: "Validation Error", details: error.errors }, { status: 400 });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json({ error: "Validation Error", details: error.issues }, { status: 400 });
     }
     console.error("[PATCH /api/admin/inventory/medicines/[id]/status] Error:", error);
-    return NextResponse.json({ error: error.message ?? "Failed to set medicine status" }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, "Failed to set medicine status") }, { status: 500 });
   }
 }

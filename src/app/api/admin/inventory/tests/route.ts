@@ -1,3 +1,5 @@
+import { ZodError } from 'zod';
+import { errorMessage } from '@/lib/error-message';
 import { NextResponse } from "next/server";
 import { getAllTests, createTest } from "../../../../../modules/inventory/test/test.service";
 import { createTestSchema } from "../../../../../modules/inventory/test/test.schema";
@@ -20,7 +22,7 @@ export async function GET(request: Request) {
 
     const result = await getAllTests({ page, limit, search, status, category, sortBy, sortOrder });
     return NextResponse.json(result, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("[GET /api/admin/inventory/tests] Error:", error);
     return NextResponse.json({ error: "Failed to fetch tests" }, { status: 500 });
   }
@@ -35,11 +37,11 @@ export async function POST(request: Request) {
     const validated = createTestSchema.parse(body);
     const test = await createTest(validated);
     return NextResponse.json({ data: test, message: "Test created successfully" }, { status: 201 });
-  } catch (error: any) {
-    if (error.name === "ZodError") {
-      return NextResponse.json({ error: "Validation Error", details: error.errors }, { status: 400 });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json({ error: "Validation Error", details: error.issues }, { status: 400 });
     }
     console.error("[POST /api/admin/inventory/tests] Error:", error);
-    return NextResponse.json({ error: error.message ?? "Failed to create test" }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, "Failed to create test") }, { status: 500 });
   }
 }

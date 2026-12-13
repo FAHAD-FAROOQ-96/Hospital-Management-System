@@ -51,7 +51,7 @@ export default async function AdminsPage() {
                 {admins.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-6 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                      No admins found. Click "Create Admin" to add one.
+                      No admins found. Click &quot;Create Admin&quot; to add one.
                     </td>
                   </tr>
                 ) : (

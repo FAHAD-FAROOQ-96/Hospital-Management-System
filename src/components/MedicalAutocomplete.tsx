@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 type ItemType = 'medicine' | 'test';
 
@@ -69,45 +69,36 @@ export default function MedicalAutocomplete({ type, onSelect, placeholder }: Med
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const fetchResults = useCallback(async (searchQuery: string) => {
-    if (!searchQuery.trim()) {
-      setResults([]);
-      setIsOpen(false);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    try {
-      const endpoint = type === 'medicine' ? '/api/medicines/search' : '/api/tests/search';
-      const res = await fetch(`${endpoint}?q=${encodeURIComponent(searchQuery)}`);
-      
-      if (!res.ok) throw new Error('Failed to fetch');
-      
-      const json = await res.json();
-      setResults(json.data || []);
-      setIsOpen(true);
-      setSelectedIndex(-1);
-    } catch (err) {
-      setError('An error occurred while searching.');
-      setIsOpen(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [type]);
-
   useEffect(() => {
-    if (debouncedQuery) {
-      fetchResults(debouncedQuery);
-    } else {
-      setResults([]);
-      setIsOpen(false);
-    }
-  }, [debouncedQuery, fetchResults]);
+    if (!debouncedQuery.trim() || query !== debouncedQuery) return;
+    const controller = new AbortController();
+    const endpoint = type === 'medicine' ? '/api/medicines/search' : '/api/tests/search';
+    fetch(`${endpoint}?q=${encodeURIComponent(debouncedQuery)}`, { signal: controller.signal })
+      .then(async res => {
+        if (!res.ok) throw new Error('Search failed');
+        const json = await res.json();
+        if (controller.signal.aborted) return;
+        setResults(json.data || []);
+        setError(null);
+        setIsOpen(true);
+        setSelectedIndex(-1);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setResults([]);
+        setError('An error occurred while searching.');
+        setIsOpen(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [type, query, debouncedQuery]);
 
   const handleSelect = (item: AutocompleteResult) => {
     onSelect(item);
     setQuery('');
+    setLoading(false);
     setIsOpen(false);
   };
 
@@ -169,7 +160,14 @@ export default function MedicalAutocomplete({ type, onSelect, placeholder }: Med
         className="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-black placeholder-gray-500"
         placeholder={placeholder || `Search ${type}s...`}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={event => {
+          const value = event.target.value;
+          setQuery(value);
+          setLoading(Boolean(value.trim()));
+          setResults([]);
+          setError(null);
+          setIsOpen(false);
+        }}
         onKeyDown={handleKeyDown}
         onFocus={() => { if (query.trim() && (results.length > 0 || loading || error)) setIsOpen(true); }}
       />
@@ -198,7 +196,7 @@ export default function MedicalAutocomplete({ type, onSelect, placeholder }: Med
                 </li>
               ))}
               {/* Option for custom input if no exact match exists */}
-              {query.trim().length > 0 && !results.some(r => (r as any).medicineName === query.trim() || (r as any).testName === query.trim()) && (
+              {query.trim().length > 0 && !results.some(r => ('medicineName' in r ? r.medicineName : r.testName) === query.trim()) && (
                 <li
                   className={`px-4 py-2 cursor-pointer transition-colors text-blue-600 font-medium ${
                     results.length === selectedIndex ? 'bg-blue-50' : 'hover:bg-gray-50'
@@ -213,7 +211,7 @@ export default function MedicalAutocomplete({ type, onSelect, placeholder }: Med
                   } as AutocompleteResult)}
                   onMouseEnter={() => setSelectedIndex(results.length)}
                 >
-                  + Add custom {type}: "{query.trim()}"
+                  + Add custom {type}: &quot;{query.trim()}&quot;
                 </li>
               )}
             </ul>
@@ -232,7 +230,7 @@ export default function MedicalAutocomplete({ type, onSelect, placeholder }: Med
                   } as AutocompleteResult)}
                   onMouseEnter={() => setSelectedIndex(0)}
                 >
-                  + Add custom {type}: "{query.trim()}"
+                  + Add custom {type}: &quot;{query.trim()}&quot;
                 </li>
               ) : (
                 <div className="p-4 text-center text-sm text-gray-500">No matching {type}s found.</div>

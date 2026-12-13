@@ -31,7 +31,7 @@ export async function GET(_req: NextRequest, context: RouteContext) {
     }
 
     return NextResponse.json({ success: true, data: prescription }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[GET /api/prescriptions/[prescriptionId]]', error);
     return NextResponse.json(
       { error: 'Failed to load prescription. Please try again.' },

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { errorMessage } from '@/lib/error-message';
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { use } from "react";
 
@@ -36,8 +37,8 @@ export default function AcceptInvitationPage({ params }: { params: Promise<{ tok
 
       alert("Account activated successfully! You can now log in.");
       router.push("/login");
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err, 'Please try again.'));
     } finally {
       setLoading(false);
     }

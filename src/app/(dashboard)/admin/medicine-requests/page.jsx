@@ -1,9 +1,8 @@
 import SupplyRequestDecision from '@/components/SupplyRequestDecision';
-import { PrismaClient } from '@prisma/client';
+import prisma from '@/lib/dbConnect';
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/server-auth';
 
-const prisma = new PrismaClient();
 
 export default async function AdminMedicineRequestsPage({ searchParams }) {
   await requireAdmin();

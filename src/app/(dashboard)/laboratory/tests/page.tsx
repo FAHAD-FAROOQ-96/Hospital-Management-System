@@ -56,17 +56,6 @@ const priorityStyles: Record<string, string> = {
 const statusOptions = ['ALL', 'PENDING', 'SAMPLE_COLLECTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
 const priorityOptions = ['ALL', 'ROUTINE', 'URGENT', 'STAT'];
 
-function ErrorState({ message }: { message: string }) {
-  return (
-    <div className="mx-auto max-w-3xl rounded-2xl border border-red-200 bg-red-50 p-6 text-red-700 shadow-sm">
-      <p className="text-lg font-semibold">Unable to load laboratory requests</p>
-      <p className="mt-2 text-sm">{message}</p>
-      <a href="/laboratory/tests" className="mt-4 inline-flex rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500">
-        Refresh
-      </a>
-    </div>
-  );
-}
 
 function TableSkeleton() {
   return (
@@ -347,9 +336,9 @@ export default async function LaboratoryTestsPage({
             <button type="submit" className="flex-1 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-sky-500">
               Search
             </button>
-            <a href="/laboratory/tests" className="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            <Link href="/laboratory/tests" className="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
               Clear
-            </a>
+            </Link>
           </div>
         </form>
       </div>

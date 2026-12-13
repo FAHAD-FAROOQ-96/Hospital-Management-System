@@ -1,3 +1,5 @@
+import { type Prisma, TestStatus } from '@prisma/client';
+import { errorMessage } from '@/lib/error-message';
 import prisma from '../../../lib/dbConnect';
 import type { CreateTestInput, UpdateTestInput } from './test.schema';
 
@@ -38,7 +40,7 @@ export const getAllTests = async (params: GetTestsParams = {}) => {
   };
   const orderField = allowedSorts[sortBy] ?? 'updatedAt';
 
-  const where: any = {
+  const where: Prisma.TestWhereInput = {
     deletedAt: null,
   };
 
@@ -50,7 +52,9 @@ export const getAllTests = async (params: GetTestsParams = {}) => {
   }
 
   if (status && status !== 'ALL') {
-    where.status = status;
+    const filterStatus = Object.values(TestStatus).find(value => value === status);
+    if (!filterStatus) throw new Error('Invalid test status.');
+    where.status = filterStatus;
   }
 
   if (category && category !== 'ALL') {
@@ -142,9 +146,9 @@ export const updateTest = async (id: number, data: UpdateTestInput) => {
     });
     console.info(`[TestService] Updated test id=${id}`);
     return test;
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[TestService] updateTest(${id}) error:`, error);
-    throw new Error(error.message ?? 'Failed to update test');
+    throw new Error(errorMessage(error, 'Failed to update test'));
   }
 };
 
@@ -162,9 +166,9 @@ export const deleteTest = async (id: number) => {
     });
     console.info(`[TestService] Soft-deleted test id=${id}`);
     return test;
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[TestService] deleteTest(${id}) error:`, error);
-    throw new Error(error.message ?? 'Failed to delete test');
+    throw new Error(errorMessage(error, 'Failed to delete test'));
   }
 };
 

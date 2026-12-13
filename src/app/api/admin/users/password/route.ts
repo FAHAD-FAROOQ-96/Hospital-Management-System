@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/error-message';
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
@@ -49,9 +50,9 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: result.status === true });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error.message ?? "Failed to set password" },
+      { error: errorMessage(error, "Failed to set password") },
       { status: 500 }
     );
   }

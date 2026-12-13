@@ -1,8 +1,9 @@
 "use client";
 
+import { errorMessage } from '@/lib/error-message';
 import { useState, useEffect } from "react";
 import { authClient } from "@/lib/auth-client";
-import { useRouter } from "next/navigation";
+import Image from "next/image";
 
 type User = {
   id: string;
@@ -24,11 +25,8 @@ export default function AdminUsersPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
-  const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserRole, setNewUserRole] = useState("PATIENT");
   const [creatingUser, setCreatingUser] = useState(false);
-
-  const router = useRouter();
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -40,15 +38,16 @@ export default function AdminUsersPage() {
       });
       if (error) throw error;
       setUsers((data?.users ?? []) as User[]);
-    } catch (err: any) {
-      setError(err.message || "Failed to fetch users");
+    } catch (err) {
+      setError(errorMessage(err, "Failed to fetch users"));
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchUsers();
+    const pending = setTimeout(fetchUsers, 0);
+    return () => clearTimeout(pending);
   }, []);
 
   const handleRoleChange = async (userId: string, newRole: string) => {
@@ -60,8 +59,8 @@ export default function AdminUsersPage() {
       });
       if (error) throw error;
       fetchUsers();
-    } catch (err: any) {
-      alert("Failed to change role: " + err.message);
+    } catch (err) {
+      alert("Failed to change role: " + errorMessage(err, 'Please try again.'));
     }
   };
 
@@ -82,8 +81,8 @@ export default function AdminUsersPage() {
         if (error) throw error;
       }
       fetchUsers();
-    } catch (err: any) {
-      alert("Failed to toggle ban status: " + err.message);
+    } catch (err) {
+      alert("Failed to toggle ban status: " + errorMessage(err, 'Please try again.'));
     }
   };
 
@@ -95,8 +94,8 @@ export default function AdminUsersPage() {
       });
       if (error) throw error;
       fetchUsers();
-    } catch (err: any) {
-      alert("Failed to delete user: " + err.message);
+    } catch (err) {
+      alert("Failed to delete user: " + errorMessage(err, 'Please try again.'));
     }
   };
 
@@ -124,8 +123,8 @@ export default function AdminUsersPage() {
       setNewUserEmail("");
       setNewUserRole("PATIENT");
       fetchUsers();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err) {
+      alert(errorMessage(err, 'Please try again.'));
     } finally {
       setCreatingUser(false);
     }
@@ -172,7 +171,7 @@ export default function AdminUsersPage() {
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
                       {user.image ? (
-                        <img src={user.image} alt={user.name} className="w-10 h-10 rounded-full object-cover" />
+                        <Image unoptimized width={40} height={40} src={user.image} alt={user.name} className="w-10 h-10 rounded-full object-cover" />
                       ) : (
                         <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
                           {user.name.charAt(0).toUpperCase()}

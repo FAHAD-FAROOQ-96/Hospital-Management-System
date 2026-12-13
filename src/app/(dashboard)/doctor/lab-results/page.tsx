@@ -41,9 +41,9 @@ function ErrorState({ message }: { message: string }) {
     <div className="mx-auto max-w-3xl rounded-2xl border border-red-200 bg-red-50 p-6 text-red-700 shadow-sm">
       <p className="text-lg font-semibold">Unable to load lab results</p>
       <p className="mt-2 text-sm">{message}</p>
-      <a href="/doctor/lab-results" className="mt-4 inline-flex rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500">
+      <Link href="/doctor/lab-results" className="mt-4 inline-flex rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500">
         Refresh
-      </a>
+      </Link>
     </div>
   );
 }
@@ -164,7 +164,7 @@ async function DoctorLabResultsTable({
                 results.map((result) => {
                   const patientName = [result.prescription?.appointment?.firstName, result.prescription?.appointment?.lastName].filter(Boolean).join(' ') || 'Unknown patient';
                   const statusClass = statusStyles[result.status] ?? 'bg-gray-100 text-gray-700';
-                  const resultDate = result.completedAt ?? result.requestedAt;
+
 
                   return (
                     <tr key={result.id} className="hover:bg-gray-50">
@@ -275,9 +275,9 @@ export default async function DoctorLabResultsPage({
             <button type="submit" className="flex-1 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-sky-500">
               Search
             </button>
-            <a href="/doctor/lab-results" className="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            <Link href="/doctor/lab-results" className="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
               Clear
-            </a>
+            </Link>
           </div>
         </form>
       </div>

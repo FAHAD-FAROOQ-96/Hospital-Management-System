@@ -1,3 +1,5 @@
+import { ZodError } from 'zod';
+import { errorMessage } from '@/lib/error-message';
 import { NextResponse } from "next/server";
 import { restockMedicine } from "../../../../../../../modules/inventory/medicine/medicine.service";
 import { restockMedicineSchema } from "../../../../../../../modules/inventory/medicine/medicine.schema";
@@ -22,11 +24,11 @@ export async function POST(request: Request, { params }: Params) {
       },
       { status: 200 }
     );
-  } catch (error: any) {
-    if (error.name === "ZodError") {
-      return NextResponse.json({ error: "Validation Error", details: error.errors }, { status: 400 });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json({ error: "Validation Error", details: error.issues }, { status: 400 });
     }
     console.error("[POST /api/admin/inventory/medicines/[id]/restock] Error:", error);
-    return NextResponse.json({ error: error.message ?? "Failed to restock medicine" }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, "Failed to restock medicine") }, { status: 500 });
   }
 }

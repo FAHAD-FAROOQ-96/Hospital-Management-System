@@ -84,7 +84,7 @@ export default function CreateAdminPage() {
       } else {
         router.push("/super-admin/admins?success=true");
       }
-    } catch (err) {
+    } catch {
       setError("An unexpected error occurred.");
     } finally {
       setLoading(false);

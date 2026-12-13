@@ -84,7 +84,7 @@ export default function CreateEmployeePage() {
       } else {
         router.push("/admin/users?success=true");
       }
-    } catch (err) {
+    } catch {
       setError("An unexpected error occurred.");
     } finally {
       setLoading(false);

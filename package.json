@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint src scripts eslint.config.mjs next.config.ts postcss.config.mjs --max-warnings 0",
     "test": "node --test scripts/*.test.mjs"
   },
   "dependencies": {

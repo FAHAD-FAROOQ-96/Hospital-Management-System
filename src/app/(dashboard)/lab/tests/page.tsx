@@ -1,5 +1,6 @@
 'use client';
 
+import { errorMessage } from '@/lib/error-message';
 import { useEffect, useState, useTransition } from 'react';
 import {
   addTestParameter,
@@ -12,7 +13,9 @@ import {
   setTestDiscountRules,
   deleteLaboratoryTest,
 } from '@/lib/actions/lab-test-template.actions';
-import type { LaboratoryTestDTO, ResultType, TestParameterDTO } from '@/types/lab-template.types';
+import type { ResultType } from '@/types/lab-template.types';
+
+type LaboratoryTest = Awaited<ReturnType<typeof getLaboratoryTests>>[number];
 
 interface ParameterDraft {
   id: string; // client id; server id once saved
@@ -40,7 +43,7 @@ interface TestDraft {
   discountRules: { id: string; savedId?: string; percent: string; instruction: string }[];
 }
 
-function blankParameter(order: number): ParameterDraft {
+function blankParameter(): ParameterDraft {
   return {
     id: Math.random().toString(36).slice(2),
     name: '',
@@ -55,13 +58,13 @@ function blankParameter(order: number): ParameterDraft {
 }
 
 function blankTest(): TestDraft {
-  return { id: null, name: '', code: '', category: '', sampleType: '', description: '', basePrice: '', allowDiscount: true, parameters: [blankParameter(0)], discountRules: [
+  return { id: null, name: '', code: '', category: '', sampleType: '', description: '', basePrice: '', allowDiscount: true, parameters: [blankParameter()], discountRules: [
     { id: Math.random().toString(36).slice(2), percent: '10', instruction: 'Use for eligible returning patients' },
     { id: Math.random().toString(36).slice(2), percent: '20', instruction: 'Use for approved special circumstances' }
   ] };
 }
 
-function draftFromTest(test: LaboratoryTestDTO): TestDraft {
+function draftFromTest(test: LaboratoryTest): TestDraft {
   return {
     id: test.id,
     name: test.name,
@@ -76,7 +79,7 @@ function draftFromTest(test: LaboratoryTestDTO): TestDraft {
       savedId: p.id,
       name: p.name,
       unit: p.unit ?? '',
-      resultType: p.resultType,
+      resultType: p.resultType === 'TEXT' || p.resultType === 'POSITIVE_NEGATIVE' || p.resultType === 'DROPDOWN' ? p.resultType : 'NUMBER',
       referenceRange: p.referenceRange ?? '',
       refLow: p.refLow != null ? String(p.refLow) : '',
       refHigh: p.refHigh != null ? String(p.refHigh) : '',
@@ -93,24 +96,27 @@ function draftFromTest(test: LaboratoryTestDTO): TestDraft {
 }
 
 export default function LabTestTemplatesPage() {
-  const [tests, setTests] = useState<LaboratoryTestDTO[]>([]);
+  const [tests, setTests] = useState<LaboratoryTest[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [editorOpen, setEditorOpen] = useState(false);
-  const [draft, setDraft] = useState<TestDraft>(blankTest());
+  const [draft, setDraft] = useState<TestDraft>(blankTest);
   const [formError, setFormError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const refresh = () => {
     setLoading(true);
     getLaboratoryTests()
-      .then((data) => setTests(data as any))
-      .catch((e) => setLoadError(e.message))
+      .then((data) => setTests(data))
+      .catch((e) => setLoadError(errorMessage(e, 'Please try again.')))
       .finally(() => setLoading(false));
   };
 
-  useEffect(refresh, []);
+  useEffect(() => {
+    const pending = setTimeout(refresh, 0);
+    return () => clearTimeout(pending);
+  }, []);
 
   const openCreate = () => {
     setDraft(blankTest());
@@ -118,13 +124,13 @@ export default function LabTestTemplatesPage() {
     setEditorOpen(true);
   };
 
-  const openEdit = (test: LaboratoryTestDTO) => {
+  const openEdit = (test: LaboratoryTest) => {
     setDraft(draftFromTest(test));
     setFormError(null);
     setEditorOpen(true);
   };
 
-  const addParamRow = () => setDraft((prev) => ({ ...prev, parameters: [...prev.parameters, blankParameter(prev.parameters.length)] }));
+  const addParamRow = () => setDraft((prev) => ({ ...prev, parameters: [...prev.parameters, blankParameter()] }));
 
   const removeParamRow = (id: string) => {
     const row = draft.parameters.find((p) => p.id === id);
@@ -133,8 +139,8 @@ export default function LabTestTemplatesPage() {
       startTransition(async () => {
         try {
           await deleteTestParameter(row.savedId!);
-        } catch (e: any) {
-          setFormError(e.message);
+        } catch (e) {
+          setFormError(errorMessage(e, 'Please try again.'));
           refresh();
         }
       });
@@ -234,8 +240,8 @@ export default function LabTestTemplatesPage() {
         }
         setEditorOpen(false);
         refresh();
-      } catch (e: any) {
-        setFormError(e.message);
+      } catch (e) {
+        setFormError(errorMessage(e, 'Please try again.'));
       }
     });
   };
@@ -253,8 +259,8 @@ export default function LabTestTemplatesPage() {
       try {
         await deleteLaboratoryTest(id);
         refresh();
-      } catch (e: any) {
-        alert(e.message);
+      } catch (e) {
+        alert(errorMessage(e, 'Please try again.'));
       }
     });
   };

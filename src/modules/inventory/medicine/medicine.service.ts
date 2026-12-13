@@ -1,5 +1,6 @@
+import { type Prisma, MedicineStatus } from '@prisma/client';
+import { errorMessage } from '@/lib/error-message';
 import prisma from '../../../lib/dbConnect';
-import { MedicineStatus } from '@prisma/client';
 import type { CreateMedicineInput, UpdateMedicineInput } from './medicine.schema';
 
 // ---------------------------------------------------------------------------
@@ -50,7 +51,7 @@ export const getAllMedicines = async (params: GetMedicinesParams = {}) => {
   };
   const orderField = allowedSorts[sortBy] ?? 'updatedAt';
 
-  const where: any = {
+  const where: Prisma.MedicineWhereInput = {
     deletedAt: null, // exclude soft-deleted
   };
 
@@ -63,7 +64,9 @@ export const getAllMedicines = async (params: GetMedicinesParams = {}) => {
   }
 
   if (status && status !== 'ALL') {
-    where.status = status;
+    const filterStatus = Object.values(MedicineStatus).find(value => value === status);
+    if (!filterStatus) throw new Error('Invalid medicine status.');
+    where.status = filterStatus;
   }
 
   try {
@@ -190,9 +193,9 @@ export const updateMedicine = async (id: number, data: UpdateMedicineInput, acto
     console.info(`[MedicineService] Updated medicine id=${id} status=${medicine.status}`);
     return medicine;
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MedicineService] updateMedicine(${id}) error:`, error);
-    throw new Error(error.message ?? 'Failed to update medicine');
+    throw new Error(errorMessage(error, 'Failed to update medicine'));
   }
 };
 
@@ -210,9 +213,9 @@ export const deleteMedicine = async (id: number) => {
     });
     console.info(`[MedicineService] Soft-deleted medicine id=${id}`);
     return medicine;
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MedicineService] deleteMedicine(${id}) error:`, error);
-    throw new Error(error.message ?? 'Failed to delete medicine');
+    throw new Error(errorMessage(error, 'Failed to delete medicine'));
   }
 };
 
@@ -239,9 +242,9 @@ export const restockMedicine = async (id: number, quantity: number, actorId?: st
     console.info(`[MedicineService] Restocked medicine id=${id} +${quantity} => stock=${newStock} status=${newStatus}`);
     return medicine;
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MedicineService] restockMedicine(${id}) error:`, error);
-    throw new Error(error.message ?? 'Failed to restock medicine');
+    throw new Error(errorMessage(error, 'Failed to restock medicine'));
   }
 };
 
@@ -264,8 +267,8 @@ export const setMedicineStatus = async (id: number, status: MedicineStatus) => {
     });
     console.info(`[MedicineService] Status set medicine id=${id} => ${status}`);
     return medicine;
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MedicineService] setMedicineStatus(${id}) error:`, error);
-    throw new Error(error.message ?? 'Failed to set medicine status');
+    throw new Error(errorMessage(error, 'Failed to set medicine status'));
   }
 };

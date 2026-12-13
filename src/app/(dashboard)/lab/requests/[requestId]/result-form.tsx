@@ -1,5 +1,6 @@
 'use client';
 
+import { errorMessage } from '@/lib/error-message';
 import { useState, useTransition } from 'react';
 import { saveTestResults } from '@/lib/actions/lab-result.actions';
 import { computeFlag, isValidResultValue } from '@/lib/lab-result-flag';
@@ -74,8 +75,8 @@ export function ResultForm({ initialData }: { initialData: ResultFormData }) {
         setData(updated);
         setValues(updated.results);
         setMessage(markComplete ? 'Marked as completed.' : 'Draft saved.');
-      } catch (e: any) {
-        setError(e.message);
+      } catch (e) {
+        setError(errorMessage(e, 'Please try again.'));
       }
     });
   }

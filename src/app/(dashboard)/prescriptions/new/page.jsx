@@ -642,7 +642,7 @@ export default function NewPrescriptionPage() {
         {/* ── Advice ────────────────────────────────────────────────────── */}
         <SectionCard title="Advice / Recommendations">
           <div>
-            <FormLabel>Doctor's Advice</FormLabel>
+            <FormLabel>Doctor&apos;s Advice</FormLabel>
             <textarea
               rows={5}
               value={advice}

@@ -247,7 +247,10 @@ export default function LabTestInventoryPage() {
     }
   }, [page, search, statusFilter, sortBy, sortOrder]);
 
-  useEffect(() => { fetchTests(); }, [fetchTests]);
+  useEffect(() => {
+    const pending = setTimeout(fetchTests, 0);
+    return () => clearTimeout(pending);
+  }, [fetchTests]);
 
   // Debounce search
   const [searchInput, setSearchInput] = useState('');

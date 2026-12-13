@@ -1,3 +1,5 @@
+import { ZodError } from 'zod';
+import { errorMessage } from '@/lib/error-message';
 import { NextResponse } from "next/server";
 import { getAllMedicines, createMedicine } from "../../../../../modules/inventory/medicine/medicine.service";
 import { createMedicineSchema } from "../../../../../modules/inventory/medicine/medicine.schema";
@@ -19,7 +21,7 @@ export async function GET(request: Request) {
 
     const result = await getAllMedicines({ page, limit, search, status, sortBy, sortOrder });
     return NextResponse.json(result, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("[GET /api/admin/inventory/medicines] Error:", error);
     return NextResponse.json({ error: "Failed to fetch medicines" }, { status: 500 });
   }
@@ -37,11 +39,11 @@ export async function POST(request: Request) {
       { data: medicine, message: "Medicine created successfully" },
       { status: 201 }
     );
-  } catch (error: any) {
-    if (error.name === "ZodError") {
-      return NextResponse.json({ error: "Validation Error", details: error.errors }, { status: 400 });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json({ error: "Validation Error", details: error.issues }, { status: 400 });
     }
     console.error("[POST /api/admin/inventory/medicines] Error:", error);
-    return NextResponse.json({ error: error.message ?? "Failed to create medicine" }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, "Failed to create medicine") }, { status: 500 });
   }
 }

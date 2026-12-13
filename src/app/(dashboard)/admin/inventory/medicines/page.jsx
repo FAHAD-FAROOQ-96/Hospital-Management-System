@@ -355,7 +355,10 @@ export default function MedicineInventoryPage() {
     }
   }, [page, search, statusFilter, sortBy, sortOrder]);
 
-  useEffect(() => { fetchMedicines(); }, [fetchMedicines]);
+  useEffect(() => {
+    const pending = setTimeout(fetchMedicines, 0);
+    return () => clearTimeout(pending);
+  }, [fetchMedicines]);
 
   // Debounce search
   const [searchInput, setSearchInput] = useState('');
@@ -501,8 +504,6 @@ export default function MedicineInventoryPage() {
             </div>
             <div className="flex gap-2 flex-wrap">
               {['ALL', 'AVAILABLE', 'LOW_STOCK', 'OUT_OF_STOCK', 'DISCONTINUED'].map(s => {
-                const cfg = s === 'ALL' ? { label: 'All', bg: 'bg-gray-800 text-white', inactive: 'bg-gray-100 text-gray-600 hover:bg-gray-200' }
-                  : { label: STATUS_CONFIG[s]?.label, bg: `${STATUS_CONFIG[s]?.bg} ${STATUS_CONFIG[s]?.text} font-semibold`, inactive: 'bg-gray-100 text-gray-600 hover:bg-gray-200' };
                 return (
                   <button
                     key={s}
